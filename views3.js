@@ -45,6 +45,12 @@ route('#/agent', async (id) => {
     (isDir?'<button class="btn2" style="margin:10px 0 0" onclick="docMarkVerified(\''+a.id+'\')">J\'ai vérifié les scans (dates confirmées)</button>':'')+
     '</div>';
   if(isST(a)) html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Documents de la société</p><p class="small mut">Contrats, devis, factures, Kbis, assurances : ajout et suppression libres dans le coffre.</p><button class="btn2" style="margin-top:8px" onclick="location.hash=\'#/coffre/SousTraitants/'+a.id+'\'">Ouvrir le dossier '+esc(a.societe_nom||'')+'</button></div>';
+  if(isDir && !isST(a)) html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Accès à l\'application</p>'+
+    (a.membre_id ? '<p class="small">Un compte est lié à cette fiche. L\'agent se connecte avec son email.</p>' :
+    '<p class="small mut">L\'agent reçoit un email pour choisir son mot de passe. Il voit alors son planning, ses documents et dépose ses pièces.</p>'+
+    '<div class="lbl">Email de l\'agent</div><input id="ag-mail" class="input" type="email" maxlength="254" autocomplete="off">'+
+    '<div class="lbl">Téléphone</div><input id="ag-tel" class="input" type="tel" maxlength="20" autocomplete="off">'+
+    '<button class="btn" id="ag-access" style="margin-top:10px">Créer l\'accès et envoyer le lien</button>')+'</div>';
   html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Contrats &amp; plannings</p>'+
     ((contrats||[]).map(c=>'<p style="font-size:12px;padding:3px 0">'+esc(c.type||'Contrat')+' · '+esc(c.statut)+'</p>').join('')||'<p class="small mut">Aucun contrat rangé</p>')+
     '<p class="small mut" style="margin-top:6px">Chaque document généré ou importé se range ici automatiquement.</p></div>';
@@ -52,6 +58,26 @@ route('#/agent', async (id) => {
     ((pt||[]).map(p=>'<p style="font-size:12px;padding:3px 0">'+(p.type==='prise'?'▶ Prise':'■ Fin')+' · '+fmtDT(p.ts)+(p.lat?' · GPS ✓':'')+'</p>').join('')||'<p class="small mut">Aucun pointage</p>')+'</div>';
   html += bottombar('#/agents');
   $app.innerHTML = html;
+  const accBtn = document.getElementById('ag-access');
+  if(accBtn) accBtn.onclick = async () => {
+    const mail = document.getElementById('ag-mail').value.trim().toLowerCase();
+    const tel = document.getElementById('ag-tel').value.trim();
+    if(!mail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){ toast('Adresse email valide requise'); return; }
+    accBtn.disabled = true;
+    try{
+      const pw = crypto.randomUUID()+'Aa1!';
+      const sb2 = window.supabase.createClient(SBU, SBK, { auth:{ persistSession:false } });
+      const { data:su, error:se } = await sb2.auth.signUp({ email:mail, password:pw });
+      if(se || !su.user){ toast(se && se.message ? se.message : 'Création du compte impossible'); accBtn.disabled=false; return; }
+      const { error:me } = await sb.from('membres').insert({ societe_id:S.societe.id, user_id:su.user.id, role:'agent', nom:a.nom, prenom:a.prenom, telephone:tel||a.telephone||null });
+      if(me){ toast('Compte créé mais liaison impossible : '+me.message); accBtn.disabled=false; return; }
+      const { data:mb } = await sb.from('membres').select('id').eq('user_id', su.user.id).maybeSingle();
+      if(mb) await sb.from('agents').update({ membre_id: mb.id }).eq('id', a.id);
+      await sb2.auth.resetPasswordForEmail(mail, { redirectTo: location.origin + location.pathname });
+      await logJournal('acces_agent_cree', { agent_id:a.id, email:mail });
+      toast('Accès créé : email envoyé à '+mail); render();
+    }catch(e){ toast('Erreur : '+(e.message||e)); accBtn.disabled=false; }
+  };
 });
 window.docMarkVerified = async (id) => {
   if(!confirm('Confirmer que les dates d\'expiration ont été vérifiées sur les scans ?')) return;
