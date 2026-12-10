@@ -140,7 +140,7 @@ const routes = {};
 function route(hash, fn){ routes[hash]=fn; }
 async function render(){
   const h = location.hash || '#/';
-  if(!S.user && h!=='#/login' && !h.startsWith('#/reset')){ location.hash='#/login'; return; }
+  if(!S.user && h!=='#/login' && !h.startsWith('#/reset')){ if(h==='#/sos-essai') sessionStorage.setItem('abd-sos-entry','1'); location.hash='#/login'; return; }
   const [path, ...args] = h.slice(2).split('/');
   const arg = args.length ? args.join('/') : undefined;
   if(S.role==='agent' && ['admin','agents','agent-new','agent','module','formation','mission-edit','contrat-new','param-sites'].includes(path)){ location.hash='#/'; return; }

@@ -407,7 +407,7 @@ window.socNew = async () => {
   if(location.hash.includes('type=recovery') || isInvite){ return; }
   spinner();
   const ok = await loadContext();
-  if(!ok){ location.hash='#/login'; }
+  if(!ok){ if(location.hash==='#/sos-essai')sessionStorage.setItem('abd-sos-entry','1'); location.hash='#/login'; }
   render();
 })();
 window.coffreVueReset = () => { window._coffreVue = null; render(); };

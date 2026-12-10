@@ -27,6 +27,7 @@ route('#/login', async () => {
     if(error){ location.hash='#/login'; render().then(()=>toast('Identifiants incorrects')); return; }
     await logJournal('connexion', {});
     await loadContext();
+    if(sessionStorage.getItem('abd-sos-entry')==='1' && S.role==='dirigeant'){ sessionStorage.removeItem('abd-sos-entry'); location.hash='#/sos-essai'; render(); return; }
     location.hash='#/'; render();
   };
 });
