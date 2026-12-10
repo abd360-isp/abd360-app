@@ -37,7 +37,7 @@ async function weekView(ref){
   const { data: sites } = await sb.from('sites').select('*').eq('societe_id', S.societe.id).order('nom');
   let t = '<div class="card" style="padding:10px 12px;overflow-x:auto"><table style="font-size:11px;border-collapse:collapse;min-width:100%">';
   t += '<tr style="color:#8ea0bd"><td style="padding:5px 2px;width:30%">Site</td>' + days.map((d,i)=>'<td style="text-align:center;cursor:pointer" onclick="location.hash=\'#/jour/'+iso(d)+'\'">'+JOURS[i]+d.getDate()+'</td>').join('') + '</tr>';
-  (sites||[]).forEach(site => {
+  (sites||[]).filter(site => missions.some(m => m.site_id===site.id)).forEach(site => {
     t += '<tr><td style="padding:5px 2px;font-weight:600;font-size:11px">'+colorDot(site.couleur)+esc(site.nom)+'</td>';
     days.forEach(d => {
       const ms = missions.filter(m => m.site_id===site.id && m.date===iso(d));
