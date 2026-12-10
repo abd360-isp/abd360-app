@@ -100,12 +100,49 @@ window.docMarkVerified = async (id) => {
   toast('Dates confirmées'); render();
 };
 
+/* --- Position ponctuelle vérifiée à chaque action, sans mise en cache --- */
+const GPS_PLANNING_SCOPE='7c96cf1c10d807bdaccd80482759b3a1f881a3b2d2d9457873a9bc50e40117b8';
+async function hasGpsPlanning(company) {
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(company));
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')===GPS_PLANNING_SCOPE;
+}
+const GPS_NOTICE=' La position GPS dépend du planning et de la disponibilité du GPS.';
+async function gpsNotice(){
+  if(!S.societe?.id) return '';
+  try { return await hasGpsPlanning(S.societe.id) ? GPS_NOTICE : ''; }
+  catch { return GPS_NOTICE; }
+}
+async function gpsAtAction(){
+  if(!S.user || !S.societe?.id || !navigator.geolocation) return null;
+  const company=S.societe.id, agent=S.agent?.id, user=S.user.id;
+  const unchanged=()=>S.user?.id===user && S.societe?.id===company && S.agent?.id===agent;
+  const started=performance.now();
+  try {
+    const legacy=!(await hasGpsPlanning(company));
+    if(!unchanged()) return null;
+    let remaining=0;
+    if(!legacy){
+      if(!agent) return null;
+      const { data, error }=await sb.rpc('abd_gps_at_action',{p_societe:company}).abortSignal(AbortSignal.timeout(3500));
+      if(error || !unchanged() || data?.mode!=='planning') return null;
+      remaining=Number(data.remaining_ms);
+    }
+    // Compter aussi le temps de la requête et garder une marge de passage à l'acte.
+    const left=()=>legacy ? 6000 : remaining-(performance.now()-started)-250;
+    if(!legacy && (!Number.isFinite(remaining) || left()<1)) return null;
+    const pos=await new Promise(resolve=>navigator.geolocation.getCurrentPosition(
+      p=>resolve(p.coords), ()=>resolve(null), {timeout:Math.min(6000,Math.floor(left()))}));
+    return unchanged() && left()>0 ? pos : null;
+  } catch { return null; }
+}
+
 /* --- main courante --- */
 const MC_TYPES = [
   ['ronde','✔ Ronde effectuée'],['porte','🚪 Porte ouverte'],['alarme','🔔 Alarme'],
   ['personne','👤 Personne sur site'],['technique','🔧 Incident technique'],['autre','✍ Autre (texte libre)']
 ];
 route('#/courante', async () => {
+  const gpsCaption=await gpsNotice();
   let q = sb.from('main_courante').select('*, agents(prenom, nom), sites(nom)').order('ts', {ascending:false}).limit(60);
   if(S.societe) q = q.eq('societe_id', S.societe.id);
   const { data: evts } = await q;
@@ -121,13 +158,15 @@ route('#/courante', async () => {
     '<div class="card" style="padding:12px">'+(rows||'<p class="mut small">Aucun événement</p>')+'</div>'+
     '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Nouvel événement · un doigt suffit</p>'+
     '<div class="grid2" style="margin:0">'+MC_TYPES.map(t=>'<span class="evbtn" onclick="mcAdd(\''+t[0]+'\')">'+t[1]+'</span>').join('')+'</div>'+
-    '<p class="small mut" style="margin-top:10px">Heure, date, lieu (GPS) et nom du signataire enregistrés automatiquement. Non modifiable après validation.</p></div>'+
+    '<p class="small mut" style="margin-top:10px">'+(gpsCaption ? 'Heure, date et nom du signataire enregistrés automatiquement.'+gpsCaption : 'Heure, date, lieu (GPS) et nom du signataire enregistrés automatiquement.')+' Non modifiable après validation.</p></div>'+
     bottombar('#/courante');
 });
 window.mcAdd = async (type) => {
   let commentaire = null;
   if(type==='autre'){ commentaire = prompt('Décrivez l\'événement :'); if(!commentaire) return; }
-  const pos = await new Promise(r => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p=>r(p.coords), ()=>r(null), {timeout:6000}) : r(null));
+  const version=contextVersion;
+  const pos = await gpsAtAction();
+  if(version!==contextVersion) return;
   const { error } = await sb.from('main_courante').insert({
     societe_id: S.societe ? S.societe.id : null, agent_id: S.agent ? S.agent.id : null,
     type, commentaire, lat: pos?pos.latitude:null, lon: pos?pos.longitude:null,
@@ -139,6 +178,7 @@ window.mcAdd = async (type) => {
 
 /* --- pointage --- */
 route('#/pointage', async () => {
+  const gpsCaption=await gpsNotice();
   if(!S.agent){ toast('Aucune fiche agent liée à ce compte'); location.hash='#/'; return; }
   const { data: last } = await sb.from('pointages').select('*').eq('agent_id', S.agent.id).order('ts',{ascending:false}).limit(1);
   const enService = last && last[0] && last[0].type==='prise';
@@ -148,11 +188,13 @@ route('#/pointage', async () => {
     hdr('Bonjour '+(S.agent.prenom||''), m?.sites ? m.sites.nom+' · '+fmtH(m.heure_debut)+' → '+fmtH(m.heure_fin) : 'Pas de vacation prévue aujourd’hui')+
     '<div class="card" style="text-align:center;padding:22px">'+
     '<div id="pt-btn" style="width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 30% 30%,'+(enService?'#c46a5a,#7a3030':'#2e8f6a,#1f6b4c')+');margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;color:#eafff5;cursor:pointer">'+(enService?'Fin du<br>service':'Prendre<br>le service')+'</div>'+
-    '<p class="small mut" style="margin-top:14px">Un appui = heure + position GPS enregistrées</p></div>'+
-    (last&&last[0]?'<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Dernier pointage</p><p class="big">'+(last[0].type==='prise'?'Prise':'Fin')+' de service · '+fmtDT(last[0].ts)+'</p><p class="small mut" style="margin-top:4px">'+(last[0].lat?'Position GPS confirmée':'sans position')+'</p></div>':'')+
+    '<p class="small mut" style="margin-top:14px">'+(gpsCaption ? 'Un appui enregistre l’heure.'+gpsCaption : 'Un appui = heure + position GPS enregistrées')+'</p></div>'+
+    (last&&last[0]?'<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Dernier pointage</p><p class="big">'+(last[0].type==='prise'?'Prise':'Fin')+' de service · '+fmtDT(last[0].ts)+'</p><p class="small mut" style="margin-top:4px">'+(last[0].lat!=null&&last[0].lon!=null?'Position GPS enregistrée':'sans position')+'</p></div>':'')+
     bottombar('#/');
   document.getElementById('pt-btn').onclick = async () => {
-    const pos = await new Promise(r => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p=>r(p.coords), ()=>r(null), {timeout:6000}) : r(null));
+    const version=contextVersion;
+    const pos = await gpsAtAction();
+    if(version!==contextVersion) return;
     const { error } = await sb.from('pointages').insert({
       societe_id: S.societe.id, agent_id: S.agent.id, mission_id: m?m.id:null,
       type: enService?'fin':'prise', lat: pos?pos.latitude:null, lon: pos?pos.longitude:null });
