@@ -43,9 +43,9 @@ route('#/agent', async (id) => {
     const stt = statsMois(mas||[]);
     const moisNom = now.toLocaleDateString('fr-FR',{month:'long', year:'numeric'});
     const stat = (v,l)=>'<div style="flex:1;min-width:64px;text-align:center"><p style="font-size:20px;font-weight:700;color:#f3dca0;margin:0">'+v+'</p><p class="small mut" style="margin:2px 0 0">'+l+'</p></div>';
-    html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Activité · '+moisNom+'</p>'+
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">'+stat(stt.h,'heures')+stat(stt.j,'jours')+stat(stt.hn,'dont nuit (h)')+stat(stt.hd,'dimanche (h)')+'</div>'+
-      '<p class="small mut" style="margin-top:8px">Calculé depuis le planning (missions affectées). Nuit : 21 h – 6 h.</p>'+
+    html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Activité prévue · '+moisNom+'</p>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">'+stat(stt.h,'heures prévues')+stat(stt.j,'jours')+stat(stt.hn,'dont nuit (h)')+stat(stt.hd,'dimanche (h)')+'</div>'+
+      '<p class="small mut" style="margin-top:8px">Heures prévues, calculées depuis le planning (missions affectées) : ce ne sont pas des heures effectuées. Nuit : 21 h – 6 h.</p>'+
       '<button class="btn" style="margin-top:10px" onclick="location.hash=\'#/planning-pdf/'+a.id+'\'">Planning du mois à imprimer (PDF)</button></div>';
   }
   if(bl.length) html += '<div class="blockcard"><p style="font-size:13px;font-weight:700;color:#ff9d8a">⛔ Planification bloquée</p><p class="small" style="color:#e8b7ac;margin-top:2px">'+esc(bl.join(' · '))+'</p></div>';

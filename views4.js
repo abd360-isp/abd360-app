@@ -35,25 +35,81 @@ route('#/coffre', async (sub) => {
       const stt = statsMois(mas||[]);
       const moisNom = now.toLocaleDateString('fr-FR',{month:'long', year:'numeric'});
       const stat = (v,l)=>'<div style="flex:1;min-width:56px;text-align:center"><p style="font-size:18px;font-weight:700;color:#f3dca0;margin:0">'+v+'</p><p class="small mut" style="margin:2px 0 0">'+l+'</p></div>';
-      html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Plannings &amp; heures · '+moisNom+'</p>'+
-        '<div style="display:flex;gap:8px;flex-wrap:wrap">'+stat(stt.h,'heures')+stat(stt.j,'jours')+stat(stt.hn,'nuit (h)')+stat(stt.hd,'dimanche (h)')+'</div>'+
+      html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Plannings &amp; heures prévues · '+moisNom+'</p>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">'+stat(stt.h,'heures prévues')+stat(stt.j,'jours')+stat(stt.hn,'nuit (h)')+stat(stt.hd,'dimanche (h)')+'</div>'+
         '<button class="btn2" style="margin-top:10px" onclick="location.hash=\'#/planning-pdf/'+ag.id+'\'">Planning mensuel imprimable (PDF)</button>'+
-        '<p class="small mut" style="margin-top:6px">Généré depuis la base (missions), pas de fichier à gérer.</p></div>';
+        '<p class="small mut" style="margin-top:6px">Heures prévues, calculées depuis les missions au planning : ce ne sont pas des heures effectuées. Aucun fichier à gérer.</p></div>';
     }
   }
 
-  /* vue par mois : regroupement d'affichage uniquement, fichiers inchangés */
-  const byMonth = {};
-  files.forEach(f => { const k = (f.created_at||'').slice(0,7) || '—'; (byMonth[k]=byMonth[k]||[]).push(f); });
-  const months = Object.keys(byMonth).filter(k=>k!=='—').sort().reverse();
-  const moisLbl = k => { const d=new Date(k+'-15T12:00:00'); return d.toLocaleDateString('fr-FR',{month:'long', year:'numeric'}); };
-  const selMois = window._coffreMois && (window._coffreMois.key===parts.join('/')) ? window._coffreMois.mois : null;
-  if(months.length>1){
-    html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px">'+
-      '<button class="'+(selMois?'btn2':'btn')+'" style="padding:6px 10px;font-size:12px;width:auto" onclick="coffreMois(\''+esc(parts.join('/'))+'\',null)">Tout</button>'+
-      months.map(k=>'<button class="'+(selMois===k?'btn':'btn2')+'" style="padding:6px 10px;font-size:12px;width:auto" onclick="coffreMois(\''+esc(parts.join('/'))+'\',\''+k+'\')">'+moisLbl(k)+' ('+byMonth[k].length+')</button>').join('')+'</div>';
+  /* vue par catégorie et par période DU DOCUMENT (lue dans le nom du fichier, jamais la date de dépôt).
+     Tous les mois de l'année s'affichent, même vides, pour repérer les mois manquants.
+     Les documents sans période identifiable sont isolés dans « Période inconnue », rien n'est inventé.
+     Regroupement d'affichage uniquement : fichiers, droits et emplacements inchangés. */
+  const MOISN = {janvier:1,fevrier:2,mars:3,avril:4,mai:5,juin:6,juillet:7,aout:8,septembre:9,octobre:10,novembre:11,decembre:12};
+  const normT = s => (s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const parsePer = name => {
+    const n = normT(name).replace(/_/g,' ');
+    let m = n.match(/(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s*(20\d{2})/);
+    if(m) return { y:+m[2], mo:MOISN[m[1]] };
+    m = n.match(/\b(20\d{2})[-/.](\d{1,2})[-/.]\d{1,2}\b/);
+    if(m) return { y:+m[1], mo:+m[2] };
+    m = n.match(/\b\d{1,2}[-/.](\d{1,2})[-/.](20\d{2})\b/);
+    if(m) return { y:+m[2], mo:+m[1] };
+    m = n.match(/\b(20\d{2})\b/);
+    if(m) return { y:+m[1], mo:null };
+    return null;
+  };
+  const parseCat = name => {
+    const n = normT(name);
+    if(/bulletin|salaire|paie/.test(n)) return 'Bulletins de salaire';
+    if(/dpae/.test(n)) return 'DPAE';
+    if(/contrat/.test(n)) return 'Contrats';
+    if(/attestation/.test(n)) return 'Attestations';
+    if(/cnaps|carte pro/.test(n)) return 'Cartes professionnelles';
+    if(/identite|passeport|titre de sejour|vitale|permis/.test(n)) return "Pièces d'identité";
+    if(/diplome|certificat|formation|sst|ssiap|recyclage|habilitation/.test(n)) return 'Formations & diplômes';
+    if(/quittance|loyer|facture|justificatif/.test(n)) return 'Justificatifs';
+    return 'Autres documents';
+  };
+  const infos = files.map(f => ({ f, cat:parseCat(dispName(f.name)), per:parsePer(dispName(f.name)) }));
+  const vue = (window._coffreVue && window._coffreVue.key===parts.join('/')) ? window._coffreVue : null;
+  const selCat = vue ? vue.cat : null;
+  const selMo = vue ? vue.mo : null;
+  const years = [...new Set(infos.filter(x=>x.per).map(x=>x.per.y))].sort((a,b)=>b-a);
+  const effY = (vue && vue.y) ? vue.y : (years.includes(new Date().getFullYear()) ? new Date().getFullYear() : (years[0]||null));
+  const inCat = x => !selCat || x.cat===selCat;
+  const match = x => {
+    if(!inCat(x)) return false;
+    if(!selMo) return true;
+    if(selMo==='inconnue') return !x.per;
+    if(selMo==='sans-mois') return !!(x.per && x.per.y===effY && !x.per.mo);
+    return !!(x.per && x.per.y===effY && x.per.mo===selMo);
+  };
+  const shown = infos.filter(match).map(x=>x.f);
+  if(files.length){
+    const chip = (on, attrs, lbl) => '<button type="button" class="'+(on?'btn':'btn2')+'" style="padding:6px 10px;font-size:12px;width:auto" '+attrs+'>'+lbl+'</button>';
+    const cats = [...new Set(infos.map(x=>x.cat))].sort();
+    html += '<p class="small mut" style="margin:2px 0 6px">Classement d’affichage d’après la période indiquée dans le nom du document (jamais la date de dépôt). Sans période identifiable : « Période inconnue ».</p>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">'+
+      chip(!selCat,'data-cvcat=""','Toutes')+
+      cats.map(c=>chip(selCat===c,'data-cvcat="'+esc(c)+'"',esc(c)+' ('+infos.filter(x=>x.cat===c).length+')')).join('')+'</div>';
+    if(years.length){
+      html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">'+years.map(y=>chip(effY===y,'data-cvy="'+y+'"',y)).join('')+'</div>';
+      const LBL=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+      const cntM = mo => infos.filter(x=>inCat(x)&&x.per&&x.per.y===effY&&x.per.mo===mo).length;
+      html += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 8px">'+
+        LBL.map((l,i)=>{const n=cntM(i+1);return '<button type="button" class="'+(selMo===i+1?'btn':'btn2')+'" style="padding:6px 4px;font-size:12px;width:auto;'+(n?'':'opacity:.45')+'" '+(n?('data-cvmo="'+(i+1)+'"'):'disabled')+'>'+l+' '+n+'</button>';}).join('')+'</div>';
+      const nSM = infos.filter(x=>inCat(x)&&x.per&&x.per.y===effY&&!x.per.mo).length;
+      const nINC = infos.filter(x=>inCat(x)&&!x.per).length;
+      html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">'+
+        chip(!selMo,'data-cvmo=""','Tout')+
+        (nSM?chip(selMo==='sans-mois','data-cvmo="sans-mois"','Mois à préciser ('+nSM+')'):'')+
+        (nINC?chip(selMo==='inconnue','data-cvmo="inconnue"','Période inconnue ('+nINC+')'):'')+'</div>';
+    } else {
+      html += '<p class="small mut" style="margin:0 0 10px">Aucune période identifiable dans les noms de documents : tout est classé en « Période inconnue ».</p>';
+    }
   }
-  const shown = selMois ? (byMonth[selMois]||[]) : files;
   html += shown.map((f,i)=>'<span class="fold-wrap"><button class="fold coffre-link" type="button" data-coffre-file="'+i+'">📄 '+esc(dispName(f.name))+' <span class="small mut">'+(f.metadata&&f.metadata.size?Math.round(f.metadata.size/1024)+' Ko':'')+'</span></button>'+(canDel(f)?'<button class="coffre-del" type="button" title="Supprimer" data-coffre-del="'+i+'" aria-label="Supprimer '+esc(f.name)+'">✕</button>':'')+'</span>').join('');
   if(!folders.length && !shown.length) html += '<p class="mut small" style="margin:10px 18px">Dossier vide</p>';
   html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Ajouter un document ici</p>'+
@@ -61,6 +117,9 @@ route('#/coffre', async (sub) => {
     '<button class="btn" id="cf-up" style="margin:8px 0 0;width:100%">Envoyer dans le coffre</button></div>';
   html += bottombar('#/coffre');
   $app.innerHTML = html;
+  document.querySelectorAll('[data-cvcat]').forEach(b => b.onclick = () => { window._coffreVue = { key:parts.join('/'), cat:b.dataset.cvcat||null, y:null, mo:null }; render(); });
+  document.querySelectorAll('[data-cvy]').forEach(b => b.onclick = () => { window._coffreVue = { key:parts.join('/'), cat:selCat, y:Number(b.dataset.cvy), mo:null }; render(); });
+  document.querySelectorAll('[data-cvmo]').forEach(b => b.onclick = () => { const v=b.dataset.cvmo; window._coffreVue = { key:parts.join('/'), cat:selCat, y:effY, mo:(v==='' ? null : (v==='sans-mois'||v==='inconnue') ? v : Number(v)) }; render(); });
   document.querySelectorAll('[data-coffre-file]').forEach(button => button.onclick = async () => {
     const f=shown[Number(button.dataset.coffreFile)];
     if(!f||button.disabled) return;
@@ -251,4 +310,4 @@ window.socNew = async () => {
   if(!ok){ location.hash='#/login'; }
   render();
 })();
-window.coffreMois = (key, mois) => { window._coffreMois = { key, mois }; render(); };
+window.coffreVueReset = () => { window._coffreVue = null; render(); };
