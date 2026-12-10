@@ -9,7 +9,7 @@ const JOURS=['L','M','M','J','V','S','D'];
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 
 async function fetchPlanning(debut, fin){
-  const { data: missions } = await sb.from('missions').select('*, sites(nom,couleur), mission_agents(id, heure_debut, heure_fin, agents(id, prenom, nom, carte_pro_expiration, carte_pro_statut, sst_expiration, sst_statut))')
+  const { data: missions } = await sb.from('missions').select('*, sites(nom,couleur), mission_agents(id, heure_debut, heure_fin, agents(id, prenom, nom, type, societe_nom, carte_pro_expiration, carte_pro_statut, sst_expiration, sst_statut))')
     .eq('societe_id', S.societe.id).gte('date', debut).lte('date', fin).order('date');
   return missions || [];
 }
@@ -47,7 +47,7 @@ async function weekView(ref){
       if(!ags.length){ t += '<td><span class="chip free" onclick="location.hash=\'#/mission/'+m.id+'\'">libre</span></td>'; return; }
       const first = ags[0].agents || {};
       let cell = '<span style="position:relative;display:inline-block;width:34px;height:24px" onclick="location.hash=\'#/mission/'+m.id+'\'">';
-      cell += '<span style="position:absolute;left:0" class="chip">'+initials(first.prenom, first.nom)+'</span>';
+      cell += '<span style="position:absolute;left:0" class="chip">'+initAgent(first)+'</span>';
       if(ags.length>1) cell += '<span style="position:absolute;left:10px" class="chip more">+'+(ags.length-1)+'</span>';
       cell += '</span>';
       t += '<td>'+cell+'</td>';
@@ -87,7 +87,7 @@ route('#/mission', async (id) => {
   if(!m){ toast('Mission introuvable'); location.hash='#/planning'; return; }
   let rows = (m.mission_agents||[]).map(ma => {
     const a=ma.agents; const bl=bloque(a);
-    return '<tr><td>'+esc(a.prenom+' '+a.nom)+'</td><td class="mut small">'+fmtH(ma.heure_debut||m.heure_debut)+'–'+fmtH(ma.heure_fin||m.heure_fin)+'</td><td style="text-align:right">'+
+    return '<tr><td>'+esc(dispAgent(a))+badgeST(a)+'</td><td class="mut small">'+fmtH(ma.heure_debut||m.heure_debut)+'–'+fmtH(ma.heure_fin||m.heure_fin)+'</td><td style="text-align:right">'+
       (bl.length? '<span class="badge b-alert">bloqué</span>' : '<span class="badge b-ok">planifié</span>')+'</td></tr>';
   }).join('');
   if(!rows) rows='<tr><td colspan="3" class="mut">Aucun agent affecté</td></tr>';
@@ -117,7 +117,7 @@ async function missionForm(missionId){
   const agentRows = (agents||[]).map(a => {
     const bl = bloque(a);
     return '<label class="chk"><input type="checkbox" class="ms-ag" value="'+a.id+'"'+(sel.has(a.id)?' checked':'')+(bl.length?' disabled':'')+'>'+
-      esc(a.prenom+' '+a.nom)+(bl.length?' <span class="badge b-alert">'+esc(bl[0])+'</span>':'')+'</label>';
+      esc(dispAgent(a))+badgeST(a)+(bl.length?' <span class="badge b-alert">'+esc(bl[0])+'</span>':'')+'</label>';
   }).join('');
   $app.innerHTML = '<div class="band">ABD 360 Management</div>'+
     hdr(missionId?'Affecter des agents':'Nouvelle mission', m? fmtD(m.date):'')+
@@ -157,7 +157,7 @@ route('#/agents', async () => {
   const { data: agents } = await sb.from('agents').select('*').eq('societe_id', S.societe.id).order('nom');
   const rows = (agents||[]).map(a => {
     const bl = bloque(a);
-    return '<tr class="rowlink" onclick="location.hash=\'#/agent/'+a.id+'\'"><td style="font-weight:600">'+esc(a.prenom+' '+a.nom)+'</td><td>'+badgeDoc(a.carte_pro_expiration, a.carte_pro_statut)+'</td><td style="text-align:right">'+(bl.length?'<span class="badge b-alert">bloqué</span>':'')+'</td></tr>';
+    return '<tr class="rowlink" onclick="location.hash=\'#/agent/'+a.id+'\'"><td style="font-weight:600">'+esc(dispAgent(a))+badgeST(a)+'</td><td>'+badgeDoc(a.carte_pro_expiration, a.carte_pro_statut)+'</td><td style="text-align:right">'+(bl.length?'<span class="badge b-alert">bloqué</span>':'')+'</td></tr>';
   }).join('');
   $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Agents', (agents||[]).length+' agents')+
     '<div class="card" style="padding:10px 12px"><table class="t">'+(rows||'<tr><td class="mut">Aucun agent</td></tr>')+'</table></div>'+

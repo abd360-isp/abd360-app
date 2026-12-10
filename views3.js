@@ -33,8 +33,8 @@ route('#/agent', async (id) => {
   const bl = bloque(a);
   const isDir = S.role==='dirigeant'||S.role==='superadmin';
   let html = '<div class="band">ABD 360 Management</div>'+
-    '<div class="hdr"><div style="width:38px;height:38px;border-radius:14px;background:radial-gradient(circle at 30% 30%,#f7e7b8,#d8b46a 55%,#9c7c36);display:flex;align-items:center;justify-content:center;font-weight:800;color:#0a1a33;font-size:13px">'+initials(a.prenom,a.nom)+'</div>'+
-    '<div><h1>'+esc(a.prenom+' '+a.nom)+'</h1><p>'+esc(a.type_contrat||'Agent de sécurité')+(a.date_debut_contrat?' · depuis '+fmtD(a.date_debut_contrat):'')+'</p></div></div>';
+    '<div class="hdr"><div style="width:38px;height:38px;border-radius:14px;background:radial-gradient(circle at 30% 30%,#f7e7b8,#d8b46a 55%,#9c7c36);display:flex;align-items:center;justify-content:center;font-weight:800;color:#0a1a33;font-size:13px">'+initAgent(a)+'</div>'+
+    '<div><h1>'+esc(dispAgent(a))+badgeST(a)+'</h1><p>'+esc(isST(a)?(a.nom+' · sous-traitance'):(a.type_contrat||'Agent de sécurité'))+(a.date_debut_contrat?' · depuis '+fmtD(a.date_debut_contrat):'')+'</p></div></div>';
   if(bl.length) html += '<div class="blockcard"><p style="font-size:13px;font-weight:700;color:#ff9d8a">⛔ Planification bloquée</p><p class="small" style="color:#e8b7ac;margin-top:2px">'+esc(bl.join(' · '))+'</p></div>';
   html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Documents &amp; habilitations</p><table class="t">'+
     '<tr><td>Carte professionnelle</td><td class="mut small">'+esc(a.carte_pro_numero||'—')+'</td><td style="text-align:right">'+badgeDoc(a.carte_pro_expiration, a.carte_pro_statut)+'</td></tr>'+
@@ -125,15 +125,16 @@ route('#/pointage', async () => {
 
 /* planning vu par un agent : ses missions uniquement */
 async function agentPlanning(){
-  const debut = iso(monday(new Date()));
-  const finD = new Date(monday(new Date())); finD.setDate(finD.getDate()+13);
+  const now = new Date();
+  const debutD = new Date(now.getFullYear()-1, now.getMonth(), 1);
+  const finD = new Date(now.getFullYear(), now.getMonth()+1, 0);
   const { data: mas } = await sb.from('mission_agents').select('heure_debut, heure_fin, missions(date, heure_debut, heure_fin, sites(nom))').eq('agent_id', S.agent.id)
-    .gte('missions.date', debut).lte('missions.date', iso(finD));
+    .gte('missions.date', iso(debutD)).lte('missions.date', iso(finD));
   const rows = (mas||[]).filter(x=>x.missions).map(ma => {
     const m=ma.missions;
     return '<tr><td style="font-weight:600">'+fmtD(m.date)+'</td><td class="mut small">'+fmtH(ma.heure_debut||m.heure_debut)+' → '+fmtH(ma.heure_fin||m.heure_fin)+'</td><td class="small">'+esc(m.sites?m.sites.nom:'')+'</td></tr>';
   }).join('');
-  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Mon planning','2 semaines')+
+  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Mon planning','mois en cours et mois précédents')+
     '<div class="card" style="padding:10px 12px"><table class="t">'+(rows||'<tr><td class="mut">Aucune mission planifiée</td></tr>')+'</table></div>'+
     '<button class="btn" onclick="location.hash=\'#/pointage\'">Pointer mon service</button>'+
     bottombar('#/planning');

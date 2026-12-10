@@ -11,6 +11,10 @@ const fmtDT = t => new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-di
 const fmtH = t => t ? t.slice(0,5) : '';
 const today = () => new Date().toISOString().slice(0,10);
 const initials = (p,n) => ((p||' ')[0]+(n||' ')[0]).toUpperCase();
+const isST = a => a && a.type==='sous_traitant';
+const dispAgent = a => isST(a) ? (a.societe_nom || a.nom || '') : ((((a&&a.prenom)||'')+' '+((a&&a.nom)||'')).trim());
+const initAgent = a => isST(a) ? initials('', (a.societe_nom || a.nom || 'ST')) : initials(a&&a.prenom, a&&a.nom);
+const badgeST = a => isST(a) ? ' <span class="badge b-info">Sous-traitant</span>' : '';
 const jrest = d => d ? Math.ceil((new Date(d)-new Date())/864e5) : null;
 
 function toast(msg, ms=2600){

@@ -17,7 +17,8 @@ route('#/coffre', async (sub) => {
   let html = '<div class="band">ABD 360 Management</div>'+(personal?hdr('Mes documents','Pièces qui vous concernent et dépôts à votre dirigeant'):hdr('Coffre','documents privés de votre société'))+
     '<p class="small mut" style="margin:0 18px 8px">'+crumbs.join(' / ')+'</p>';
   html += folders.map(f=>'<a class="fold coffre-link" href="'+esc(coffreRoute(parts.concat([f.name])))+'">📁 '+esc(f.name)+'</a>').join('');
-  html += files.map((f,i)=>'<button class="fold coffre-link" type="button" data-coffre-file="'+i+'">📄 '+esc(f.name)+' <span class="small mut">'+(f.metadata&&f.metadata.size?Math.round(f.metadata.size/1024)+' Ko':'')+'</span></button>').join('');
+  const canDel = f => personal ? parts[0]==='Depots' : true;
+  html += files.map((f,i)=>'<span class="fold-wrap"><button class="fold coffre-link" type="button" data-coffre-file="'+i+'">📄 '+esc(f.name)+' <span class="small mut">'+(f.metadata&&f.metadata.size?Math.round(f.metadata.size/1024)+' Ko':'')+'</span></button>'+(canDel(f)?'<button class="coffre-del" type="button" title="Supprimer" data-coffre-del="'+i+'" aria-label="Supprimer '+esc(f.name)+'">✕</button>':'')+'</span>').join('');
   if(!folders.length && !files.length) html += '<p class="mut small" style="margin:10px 18px">Dossier vide</p>';
   html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Ajouter un document ici</p>'+
     '<input type="file" id="cf-file" class="input" '+(personal?'accept="application/pdf,image/png,image/jpeg,image/webp"':'')+' style="padding:10px">'+
@@ -32,6 +33,16 @@ route('#/coffre', async (sub) => {
     button.disabled=false;
     if(error||!data){toast('Accès au document impossible.');return;}
     const a=document.createElement('a');a.download=f.name;a.href=URL.createObjectURL(data);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  });
+  document.querySelectorAll('[data-coffre-del]').forEach(btn => btn.onclick = async () => {
+    const f=files[Number(btn.dataset.coffreDel)];
+    if(!f||btn.disabled) return;
+    if(!confirm('Supprimer définitivement « '+f.name+' » ?')) return;
+    btn.disabled=true;
+    const {error}=await sb.storage.from('coffre').remove([prefix+f.name]);
+    if(error){toast('Suppression impossible.');btn.disabled=false;return;}
+    await logJournal('document_supprime', { path:prefix+f.name });
+    toast('Document supprimé'); render();
   });
   document.getElementById('cf-up').onclick = async () => {
     const f = document.getElementById('cf-file').files[0];
