@@ -113,6 +113,11 @@ route('#/societe', async () => {
     <label class="lbl" for="soc-nom">Raison sociale</label><input class="input" id="soc-nom" value="${esc(soc.nom)}" maxlength="180" required>
     <label class="lbl" for="soc-siret">SIRET</label><input class="input" id="soc-siret" value="${esc(soc.siret||'')}" pattern="[0-9]{14}" inputmode="numeric" maxlength="14">
     <label class="lbl" for="soc-cnaps">Autorisation d’exercice (CNAPS)</label><input class="input" id="soc-cnaps" value="${esc(soc.cnaps_autorisation||'')}" maxlength="80">
+    <label class="lbl" for="soc-adr">Adresse du siège</label><input class="input" id="soc-adr" value="${esc(soc.adresse||'')}" maxlength="240">
+    <label class="lbl" for="soc-tel">Téléphone</label><input class="input" id="soc-tel" value="${esc(soc.telephone||'')}" maxlength="30" inputmode="tel">
+    <label class="lbl" for="soc-dir">Nom du dirigeant</label><input class="input" id="soc-dir" value="${esc(soc.dirigeant_nom||'')}" maxlength="120">
+    <label class="lbl" for="soc-mail">Email de la société</label><input class="input" id="soc-mail" type="email" value="${esc(soc.email||'')}" maxlength="160">
+    <label class="lbl" for="soc-act">Activités exercées</label><input class="input" id="soc-act" value="${esc(soc.activites||'')}" maxlength="300">
     <label class="lbl" for="soc-logo">Logo de la société</label><input class="input" id="soc-logo" type="file" accept="image/png,image/jpeg,image/webp">
     <p class="small mut" style="margin:8px 14px">PNG, JPEG ou WebP, jusqu’à 4 Mo.</p>
     <button class="btn" id="soc-save" type="submit">Enregistrer le profil</button></form>`+bottombar('#/');
@@ -120,7 +125,7 @@ route('#/societe', async () => {
     event.preventDefault();
     const b=document.getElementById('soc-save');if(b.disabled)return;b.disabled=true;
     const value=id=>document.getElementById(id).value.trim();
-    const patch={nom:value('soc-nom'),siret:value('soc-siret')||null,cnaps_autorisation:value('soc-cnaps')||null};
+    const patch={nom:value('soc-nom'),siret:value('soc-siret')||null,cnaps_autorisation:value('soc-cnaps')||null,adresse:value('soc-adr')||null,telephone:value('soc-tel')||null,dirigeant_nom:value('soc-dir')||null,email:value('soc-mail')||null,activites:value('soc-act')||null};
     if(!patch.nom){b.disabled=false;toast('Renseignez la raison sociale.');return;}
     const file=document.getElementById('soc-logo').files[0];
     if(file){
