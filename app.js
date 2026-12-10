@@ -60,8 +60,8 @@ const navItems = [
 ];
 function apNav(){
   if(S.role==='agent') return navItems.filter(([h])=>!['#/agents','#/formation'].includes(h));
-  if(S.role==='superadmin') return [navItems[0],['#/admin','ic-equip.png','Administration'],navItems[7]];
-  return navItems;
+  if(S.role==='superadmin') return [navItems[0],['#/admin','ic-equip.png','Administration'],['#/pti-test','ic-sec.png','Test PTI'],navItems[7]];
+  return navItems.concat([['#/pti-test','ic-sec.png','Test PTI']]);
 }
 function bottombar(on){
   const shortcuts=S.role==='agent'?['#/','#/planning','#/courante','#/coffre']:S.role==='superadmin'?['#/','#/admin','#/veille']:['#/','#/planning','#/courante','#/agents'];
