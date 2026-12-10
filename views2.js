@@ -19,9 +19,9 @@ route('#/planning', async () => {
   const ref = pl.ref;
   const moisLbl = MOIS[ref.getMonth()]+' '+ref.getFullYear();
   let html = '<div class="band">ABD 360 Management</div>'+hdr('Planning · '+moisLbl.charAt(0).toUpperCase()+moisLbl.slice(1), '');
-  html += '<div class="seg"><span class="'+(pl.mode==='semaine'?'on':'')+'" onclick="plSetMode(\'semaine\')">Semaine</span><span class="'+(pl.mode==='mois'?'on':'')+'" onclick="plSetMode(\'mois\')">Mois</span>';
+  html += '<div class="seg"><span class="'+(pl.mode==='semaine'?'on':'')+'" onclick="plSetMode(\'semaine\')">Semaine</span><span class="'+(pl.mode==='mois'?'on':'')+'" onclick="plSetMode(\'mois\')">Mois</span><span class="'+(pl.mode==='agents'?'on':'')+'" onclick="plSetMode(\'agents\')">Agents</span>';
   html += '<span style="margin-left:auto;font-size:14px;color:#8ea0bd;align-self:center"><span onclick="plMove(-1)" style="cursor:pointer;padding:6px 10px">‹</span><span onclick="plMove(1)" style="cursor:pointer;padding:6px 10px">›</span></span></div>';
-  if(pl.mode==='semaine') html += await weekView(ref); else html += await monthView(ref);
+  if(pl.mode==='semaine') html += await weekView(ref); else if(pl.mode==='mois') html += await monthView(ref); else html += await agentsView(ref);
   html += '<button class="btn2" onclick="location.hash=\'#/mission/new\'">+ Nouvelle mission</button>';
   if(S.role==='dirigeant'){ html += '<a class="btn2" style="text-decoration:none" href="#/param-sites">Couleurs des sites</a>'; html += '<a class="btn2" style="text-decoration:none" href="#/coffre/Sekur/Plannings">Archives des plannings Sekur</a>'; }
   html += bottombar('#/planning');
@@ -29,6 +29,27 @@ route('#/planning', async () => {
 });
 window.plSetMode = m => { pl.mode=m; render(); };
 window.plMove = d => { const r=new Date(pl.ref); if(pl.mode==='semaine') r.setDate(r.getDate()+7*d); else r.setMonth(r.getMonth()+d); pl.ref=r; render(); };
+
+/* --- vue Agents du planning : agents ayant au moins une mission sur le mois affiche --- */
+async function agentsView(ref){
+  const y=ref.getFullYear(), mo=ref.getMonth();
+  const missions = await fetchPlanning(iso(new Date(y,mo,1)), iso(new Date(y,mo+1,0)));
+  const byAgent = {};
+  missions.forEach(m => (m.mission_agents||[]).forEach(ma => {
+    const a = ma.agents; if(!a||!a.id) return;
+    byAgent[a.id] = byAgent[a.id] || { a, n:0 };
+    byAgent[a.id].n++;
+  }));
+  const list = Object.values(byAgent).sort((x,y)=> (x.a.nom||'').localeCompare(y.a.nom||''));
+  if(!list.length) return '<div class="card"><p class="small mut" style="margin:0">Aucun agent planifié sur ce mois.</p></div>';
+  return '<div class="card" style="padding:6px 0">' + list.map(x =>
+    '<div style="display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid #16294d">'+
+    '<span class="chip">'+initAgent(x.a)+'</span>'+
+    '<div style="flex:1;min-width:0"><p style="margin:0;font-weight:600;font-size:14px">'+esc(dispAgent(x.a))+'</p>'+
+    '<p class="small mut" style="margin:2px 0 0">'+x.n+' mission'+(x.n>1?'s':'')+' ce mois</p></div>'+
+    '<a class="btn2" style="text-decoration:none;white-space:nowrap;width:auto;margin:0;flex:none" href="#/planning-pdf/'+x.a.id+'">Planning PDF</a></div>'
+  ).join('') + '</div>';
+}
 
 async function weekView(ref){
   const lundi = monday(ref);

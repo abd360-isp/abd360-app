@@ -189,7 +189,9 @@ route('#/planning-pdf', async (id) => {
   if(!a){ toast('Agent introuvable'); location.hash='#/agents'; return; }
   const off = window._pdfOff || 0;
   const now = new Date();
-  const ref = new Date(now.getFullYear(), now.getMonth()+off, 1);
+  let ref = new Date(now.getFullYear(), now.getMonth()+off, 1);
+  const mp = (location.hash.split('?')[1] && new URLSearchParams(location.hash.split('?')[1]).get('m')) || '';
+  if(/^\d{4}-\d{2}$/.test(mp)) ref = new Date(+mp.slice(0,4), +mp.slice(5,7)-1, 1);
   const m0 = iso(ref), m1 = iso(new Date(ref.getFullYear(), ref.getMonth()+1, 0));
   const { data: rows } = await sb.from('mission_agents')
     .select('heure_debut, heure_fin, missions!inner(date, heure_debut, heure_fin, societe_id, sites(nom))')
@@ -220,13 +222,21 @@ route('#/planning-pdf', async (id) => {
   '<style>.pdf-a4{background:#fff;color:#1a1a1a;border-radius:10px;max-width:190mm;margin:0 auto;padding:14mm 13mm;font-size:13px;line-height:1.45}'+
   '.pdf-a4 table{width:100%;border-collapse:collapse;margin-top:6mm}.pdf-a4 th{background:#1F4E79;color:#fff;text-align:left;padding:7px 10px;font-size:12px}'+
   '.pdf-a4 td{padding:6px 10px;border-bottom:1px solid #e3e3e3;font-size:12.5px}.pdf-a4 tr:nth-child(even) td{background:#f6f8fb}'+
-  '@media print{body{background:#fff !important}.noprint{display:none !important}.pdf-a4{border-radius:0;max-width:none;margin:0;padding:8mm 6mm}}</style>'+
+  '@media print{body{background:#fff !important}.noprint,.bottombar{display:none !important}'+
+  '.pdf-a4{border-radius:0;max-width:none;margin:0;padding:5mm 8mm;font-size:10.5px;line-height:1.3}'+
+  '.pdf-a4 p{margin-top:1.5mm !important;margin-bottom:1.5mm !important}'+
+  '.pdf-a4 table{margin-top:2.5mm !important}.pdf-a4 th{padding:4px 8px !important;font-size:10px !important}'+
+  '.pdf-a4 td{padding:2.5px 8px !important;font-size:10.5px !important}.pdf-a4 tr{break-inside:avoid}'+
+  '.pdf-a4 img{width:15mm !important;height:15mm !important}'+
+  '.pdf-a4>div{gap:8px !important;padding-bottom:6px !important;border-bottom-width:2px !important}'+
+  '.pdf-totaux{margin-top:3mm !important;gap:3mm !important}.pdf-totaux p{font-size:14px !important}.pdf-totaux>div{padding:4px 10px !important;min-width:20mm !important}}</style>'+
   '<div class="band noprint">ABD 360 Management</div>'+
   '<div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">'+
     '<button class="btn2" style="width:auto" onclick="pdfMois(-1)">‹ Mois précédent</button>'+
     '<button class="btn2" style="width:auto" onclick="pdfMois(1)">Mois suivant ›</button>'+
     '<button class="btn" style="width:auto" onclick="window.print()">Imprimer / enregistrer en PDF</button>'+
     '<button class="btn2" style="width:auto" onclick="location.hash=\'#/agent/'+a.id+'\'">Retour fiche</button></div>'+
+  (list.length>40 ? '<div class="noprint card" style="border-left:4px solid #d8b46a"><p class="small" style="margin:0">⚠️ '+list.length+' lignes ce mois-ci : l\'export peut dépasser une page A4. Aucune ligne n\'est masquée.</p></div>' : '')+
   '<div class="pdf-a4">'+
     '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:3px solid #1F4E79;padding-bottom:10px">'+
       (logoUrl?'<img src="'+logoUrl+'" alt="" style="width:24mm;height:24mm;object-fit:contain">':'')+
@@ -237,7 +247,7 @@ route('#/planning-pdf', async (id) => {
     '<p style="text-align:center;font-size:16px;font-weight:800;letter-spacing:1px;color:#1F4E79;margin:9mm 0 1mm">PLANNING MENSUEL</p>'+
     '<p style="text-align:center;font-size:13px;margin:0 0 4mm"><b>'+esc(dispAgent(a))+'</b> · <span style="text-transform:capitalize">'+moisNom+'</span></p>'+
     '<table><thead><tr><th style="width:32%">Date</th><th>Site</th><th style="text-align:center;width:20%">Horaires</th><th style="text-align:right;width:12%">Durée</th></tr></thead><tbody>'+trs+'</tbody></table>'+
-    '<div style="display:flex;gap:6mm;justify-content:center;margin-top:7mm">'+
+    '<div class="pdf-totaux" style="display:flex;gap:6mm;justify-content:center;margin-top:7mm">'+
       [['Heures totales',stt.h],['Jours travaillés',stt.j],['Dont nuit (h)',stt.hn],['Dont dimanche (h)',stt.hd]].map(x=>
       '<div style="text-align:center;border:1.5px solid #1F4E79;border-radius:8px;padding:8px 14px;min-width:26mm"><p style="font-size:17px;font-weight:800;color:#1F4E79;margin:0">'+String(x[1]).replace('.',',')+'</p><p style="font-size:10.5px;color:#555;margin:2px 0 0">'+x[0]+'</p></div>').join('')+
     '</div>'+
