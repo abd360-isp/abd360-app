@@ -138,20 +138,63 @@ route('#/module', async (id) => {
 /* --- administration (superadmin) --- */
 route('#/admin', async () => {
   if(S.role!=='superadmin'){ toast('Réservé à ABD360 admin'); location.hash='#/'; return; }
-  const { data: socs } = await sb.from('societes').select('*').order('nom');
-  const { data: membres } = await sb.from('membres').select('*, societes(nom)').order('created_at',{ascending:false}).limit(50);
-  const { data: journal } = await sb.from('journal').select('*').order('ts',{ascending:false}).limit(40);
-  $app.innerHTML = '<div class="band">ABD 360 Management · console admin</div>'+hdr('Administration','sociétés et accès')+
-    '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Sociétés</p>'+
-    (socs||[]).map(s=>'<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0"><p style="font-size:13px;font-weight:600">'+esc(s.nom)+'</p><span class="badge b-ok">active</span></div>').join('')+
-    '<button class="btn2" style="margin:10px 0 2px" onclick="socNew()">+ Ouvrir l\'accès à une autre société</button></div>'+
-    '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Utilisateurs</p><table class="t">'+
-    (membres||[]).map(m=>'<tr><td>'+esc(m.nom||'')+' '+esc(m.prenom||'')+'</td><td class="small mut">'+esc(m.role)+' · '+esc(m.societes?m.societes.nom:'—')+'</td><td style="text-align:right">'+(m.blocked?'<span class="badge b-alert">bloqué</span>':'<span class="badge b-ok">actif</span>')+'</td></tr>').join('')+
-    '</table></div>'+
-    '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Journal (horodaté)</p>'+
-    (journal||[]).map(j=>'<p class="small" style="padding:3px 0;color:#b9c6dd">'+fmtDT(j.ts)+' · '+esc(j.action)+'</p>').join('')+'</div>'+
-    bottombar('#/');
+  const tab = window._admTab || 'vue';
+  const [ stR, socsR, memR, jourR, secR ] = await Promise.all([
+    sb.rpc('admin_stats'),
+    sb.from('societes').select('*').order('nom'),
+    sb.from('membres').select('*, societes(nom)').order('created_at',{ascending:false}).limit(50),
+    sb.from('journal').select('*').order('ts',{ascending:false}).limit(60),
+    sb.from('securite_log').select('*').order('ts',{ascending:false}).limit(150)
+  ]);
+  const st = stR.data || {};
+  const socs = socsR.data || [], membres = memR.data || [], journal = jourR.data || [], sec = secR.data || [];
+  const failCount = {};
+  sec.forEach(r => { if(!r.ok){ const k=(r.email||'?')+'|'+(r.ip||'-'); failCount[k]=(failCount[k]||0)+1; }});
+  const botUa = ua => /bot|crawl|spider|curl|python|wget|scrapy|headless|httpclient/i.test(ua||'');
+  const device = ua => {
+    ua = ua||'';
+    if(!ua) return 'inconnu';
+    const mob = /Mobile|Android|iPhone|iPad/i.test(ua);
+    const br = /Edg\//.test(ua)?'Edge':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'navigateur';
+    return br + (mob?' · mobile':' · ordinateur');
+  };
+  const tabs = [['vue','Vue d\'ensemble'],['socs','Sociétés'],['users','Utilisateurs'],['journal','Journal'],['sec','Sécurité']];
+  const tabBar = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px">'+
+    tabs.map(t=>'<button class="'+(tab===t[0]?'btn':'btn2')+'" style="padding:8px 12px;font-size:12px;width:auto" onclick="admGo(\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</div>';
+  let body = '';
+  if(tab==='vue'){
+    const card = (v,l)=>'<div class="card" style="flex:1 1 30%;min-width:100px;text-align:center;margin:0"><p style="font-size:24px;font-weight:700;color:#f3dca0;margin:0">'+(v==null?'—':v)+'</p><p class="small mut" style="margin:4px 0 0">'+l+'</p></div>';
+    body = '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+      card(st.societes,'Sociétés')+card(st.membres_actifs,'Utilisateurs actifs')+card(st.agents,'Agents')+
+      card(st.sites,'Sites')+card(st.missions,'Missions')+card(st.pointages,'Pointages')+
+      card(st.connexions_7j,'Connexions · 7 j')+card(st.connexions_30j,'Connexions · 30 j')+card(st.echecs_7j,'Échecs connexion · 7 j')+
+      '</div>'+
+      '<p class="small mut" style="margin-top:10px">Actions enregistrées au journal sur 30 jours : '+(st.actions_30j==null?'—':st.actions_30j)+'</p>';
+  } else if(tab==='socs'){
+    body = '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Sociétés</p>'+
+      socs.map(s=>'<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0"><p style="font-size:13px;font-weight:600">'+esc(s.nom)+'</p><span class="badge b-ok">active</span></div>').join('')+
+      '<button class="btn2" style="margin:10px 0 2px" onclick="socNew()">+ Ouvrir l\'accès à une autre société</button></div>';
+  } else if(tab==='users'){
+    body = '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Utilisateurs</p><table class="t">'+
+      membres.map(m=>'<tr><td>'+esc(m.nom||'')+' '+esc(m.prenom||'')+'</td><td class="small mut">'+esc(m.role)+' · '+esc(m.societes?m.societes.nom:'—')+'</td><td style="text-align:right">'+(m.blocked?'<span class="badge b-alert">bloqué</span>':'<span class="badge b-ok">actif</span>')+'</td></tr>').join('')+
+      '</table></div>';
+  } else if(tab==='journal'){
+    body = '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Journal (horodaté)</p>'+
+      journal.map(j=>'<p class="small" style="padding:3px 0;color:#b9c6dd">'+fmtDT(j.ts)+' · '+esc(j.action)+'</p>').join('')+'</div>';
+  } else if(tab==='sec'){
+    const rows = sec.map(r => {
+      const k=(r.email||'?')+'|'+(r.ip||'-');
+      const suspect = !r.ok && (failCount[k]>=3 || botUa(r.ua));
+      const badge = r.ok ? '<span class="badge b-ok">réussie</span>' : suspect ? '<span class="badge b-alert">suspecte</span>' : '<span class="badge b-warn">échouée</span>';
+      return '<tr><td class="small">'+fmtDT(r.ts)+'</td><td class="small">'+esc(r.email||'—')+'</td><td>'+badge+'</td><td class="small mut">'+esc(r.ip||'—')+'</td><td class="small mut">'+esc(device(r.ua))+'</td></tr>';
+    }).join('');
+    body = '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Journal d\'audit des connexions</p>'+
+      '<p class="small mut" style="margin-bottom:8px">Connexions réussies et échouées, adresse email utilisée, IP et appareil. Est marquée « suspecte » toute adresse ou IP cumulant 3 échecs ou plus, ou utilisant un outil automatisé (robot).</p>'+
+      (sec.length? '<table class="t">'+rows+'</table>' : '<p class="small mut">Aucune connexion enregistrée pour le moment.</p>')+'</div>';
+  }
+  $app.innerHTML = '<div class="band">ABD 360 Management · console admin</div>'+hdr('Administration','sociétés, accès et sécurité')+tabBar+body+bottombar('#/');
 });
+window.admGo = t => { window._admTab = t; render(); };
 window.socNew = async () => {
   const nom = prompt('Nom de la nouvelle société :'); if(!nom) return;
   const siret = prompt('SIRET (optionnel) :') || null;

@@ -23,6 +23,7 @@ route('#/login', async () => {
     if(!email || !password){ toast('Email et mot de passe requis'); return; }
     spinner('Connexion…');
     const { error } = await sb.auth.signInWithPassword({ email, password });
+    secLog(email, !error);
     if(error){ location.hash='#/login'; render().then(()=>toast('Identifiants incorrects')); return; }
     await logJournal('connexion', {});
     await loadContext();

@@ -107,6 +107,15 @@ async function logJournal(action, details){
   try{ await sb.from('journal').insert({ societe_id: S.societe ? S.societe.id : null, user_id: S.user ? S.user.id : null, action, details: details||{} }); }catch(e){}
 }
 
+/* --- journal de securite des connexions (reussies + echouees) --- */
+async function secLog(email, ok){
+  try{
+    let ip = null;
+    try{ const r = await fetch('https://api.ipify.org?format=json'); ip = (await r.json()).ip || null; }catch(e){}
+    await sb.rpc('sec_log', { p_email: email||'', p_ok: !!ok, p_ua: navigator.userAgent, p_ip: ip });
+  }catch(e){}
+}
+
 /* --- routeur --- */
 const routes = {};
 function route(hash, fn){ routes[hash]=fn; }
