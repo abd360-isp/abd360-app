@@ -44,6 +44,7 @@ route('#/agent', async (id) => {
     (isDir?'<p class="small mut" style="margin-top:8px">Expiration lue dans le n° CNAPS, puis vérifiée sur le scan · alertes J-60 / J-30</p>':'')+
     (isDir?'<button class="btn2" style="margin:10px 0 0" onclick="docMarkVerified(\''+a.id+'\')">J\'ai vérifié les scans (dates confirmées)</button>':'')+
     '</div>';
+  if(isST(a)) html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Documents de la société</p><p class="small mut">Contrats, devis, factures, Kbis, assurances : ajout et suppression libres dans le coffre.</p><button class="btn2" style="margin-top:8px" onclick="location.hash=\'#/coffre/SousTraitants/'+a.id+'\'">Ouvrir le dossier '+esc(a.societe_nom||'')+'</button></div>';
   html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Contrats &amp; plannings</p>'+
     ((contrats||[]).map(c=>'<p style="font-size:12px;padding:3px 0">'+esc(c.type||'Contrat')+' · '+esc(c.statut)+'</p>').join('')||'<p class="small mut">Aucun contrat rangé</p>')+
     '<p class="small mut" style="margin-top:6px">Chaque document généré ou importé se range ici automatiquement.</p></div>';
