@@ -28,7 +28,7 @@ route('#/planning', async () => {
   $app.innerHTML = html;
 });
 window.plSetMode = m => { pl.mode=m; render(); };
-window.plMove = d => { const r=new Date(pl.ref); if(pl.mode==='semaine') r.setDate(r.getDate()+7*d); else r.setMonth(r.getMonth()+d); pl.ref=r; render(); };
+window.plMove = d => { const r=new Date(pl.ref); if(pl.mode==='semaine') r.setDate(r.getDate()+7*d); else { r.setDate(1); r.setMonth(r.getMonth()+d); } pl.ref=r; render(); };
 
 /* --- vue Agents du planning : agents ayant au moins une mission sur le mois affiche --- */
 async function agentsView(ref){
@@ -47,7 +47,7 @@ async function agentsView(ref){
     '<span class="chip">'+initAgent(x.a)+'</span>'+
     '<div style="flex:1;min-width:0"><p style="margin:0;font-weight:600;font-size:14px">'+esc(dispAgent(x.a))+'</p>'+
     '<p class="small mut" style="margin:2px 0 0">'+x.n+' mission'+(x.n>1?'s':'')+' ce mois</p></div>'+
-    '<a class="btn2" style="text-decoration:none;white-space:nowrap;width:auto;margin:0;flex:none" href="#/planning-pdf/'+x.a.id+'">Planning PDF</a></div>'
+    '<a class="btn2" style="text-decoration:none;white-space:nowrap;width:auto;margin:0;flex:none" href="#/planning-pdf/'+x.a.id+'?m='+iso(new Date(y,mo,1)).slice(0,7)+'">Planning PDF</a></div>'
   ).join('') + '</div>';
 }
 

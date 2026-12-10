@@ -25,6 +25,7 @@ route('#/agent-new', async () => {
 });
 
 route('#/agent', async (id) => {
+  id=(id||'').split('?')[0];
   const { data: a } = await sb.from('agents').select('*').eq('id', id).maybeSingle();
   if(!a){ toast('Agent introuvable'); location.hash='#/agents'; return; }
   const { data: docs } = await sb.from('documents').select('*').eq('agent_id', id).order('created_at', {ascending:false});
@@ -185,13 +186,14 @@ async function agentPlanning(){
 /* --- planning mensuel PDF par agent (montrable aux clients) --- */
 route('#/planning-pdf', async (id) => {
   if(S.role!=='dirigeant' && S.role!=='superadmin'){ location.hash='#/'; return; }
+  id=(id||'').split('?')[0];
   const { data: a } = await sb.from('agents').select('*').eq('id', id).maybeSingle();
   if(!a){ toast('Agent introuvable'); location.hash='#/agents'; return; }
   const off = window._pdfOff || 0;
   const now = new Date();
   let ref = new Date(now.getFullYear(), now.getMonth()+off, 1);
   const mp = (location.hash.split('?')[1] && new URLSearchParams(location.hash.split('?')[1]).get('m')) || '';
-  if(/^\d{4}-\d{2}$/.test(mp)) ref = new Date(+mp.slice(0,4), +mp.slice(5,7)-1, 1);
+  if(/^\d{4}-(0[1-9]|1[0-2])$/.test(mp)) ref = new Date(+mp.slice(0,4), +mp.slice(5,7)-1, 1);
   const m0 = iso(ref), m1 = iso(new Date(ref.getFullYear(), ref.getMonth()+1, 0));
   const { data: rows } = await sb.from('mission_agents')
     .select('heure_debut, heure_fin, missions!inner(date, heure_debut, heure_fin, societe_id, sites(nom))')
@@ -254,4 +256,4 @@ route('#/planning-pdf', async (id) => {
     '<p style="font-size:10.5px;color:#777;margin-top:8mm;border-top:1px solid #ddd;padding-top:4px">Document établi le '+today+' · '+esc(soc.nom)+' · Planning indicatif, horaires susceptibles d\'adaptation.</p>'+
   '</div>'+bottombar('#/agent/'+id);
 });
-window.pdfMois = d => { window._pdfOff = (window._pdfOff||0)+d; render(); };
+window.pdfMois = d => { const [path,query]=location.hash.split('?'); const m=new URLSearchParams(query).get('m'); if(/^\d{4}-(0[1-9]|1[0-2])$/.test(m||'')){ const ref=new Date(+m.slice(0,4),+m.slice(5,7)-1+d,1); location.hash=path+'?m='+iso(ref).slice(0,7); } else { window._pdfOff=(window._pdfOff||0)+d; render(); } };
