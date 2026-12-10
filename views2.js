@@ -1,0 +1,162 @@
+/* ABD 360 - planning (semaine/mois), missions multi-agents, agents */
+
+let pl = { mode:'semaine', ref:new Date(), mission:null };
+function monday(d){ const x=new Date(d); const day=(x.getDay()+6)%7; x.setDate(x.getDate()-day); return x; }
+function iso(d){ return d.toISOString().slice(0,10); }
+const JOURS=['L','M','M','J','V','S','D'];
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+
+async function fetchPlanning(debut, fin){
+  const { data: missions } = await sb.from('missions').select('*, sites(nom), mission_agents(id, heure_debut, heure_fin, agents(id, prenom, nom, carte_pro_expiration, carte_pro_statut, sst_expiration, sst_statut))')
+    .eq('societe_id', S.societe.id).gte('date', debut).lte('date', fin).order('date');
+  return missions || [];
+}
+
+route('#/planning', async () => {
+  if(S.role==='agent'){ return agentPlanning(); }
+  const ref = pl.ref;
+  const moisLbl = MOIS[ref.getMonth()]+' '+ref.getFullYear();
+  let html = '<div class="band">ABD 360 Management</div>'+hdr('Planning · '+moisLbl.charAt(0).toUpperCase()+moisLbl.slice(1), '');
+  html += '<div class="seg"><span class="'+(pl.mode==='semaine'?'on':'')+'" onclick="plSetMode(\'semaine\')">Semaine</span><span class="'+(pl.mode==='mois'?'on':'')+'" onclick="plSetMode(\'mois\')">Mois</span>';
+  html += '<span style="margin-left:auto;font-size:14px;color:#8ea0bd;align-self:center"><span onclick="plMove(-1)" style="cursor:pointer;padding:6px 10px">‹</span><span onclick="plMove(1)" style="cursor:pointer;padding:6px 10px">›</span></span></div>';
+  if(pl.mode==='semaine') html += await weekView(ref); else html += await monthView(ref);
+  html += '<button class="btn2" onclick="location.hash=\'#/mission/new\'">+ Nouvelle mission</button>';
+  html += bottombar('#/planning');
+  $app.innerHTML = html;
+});
+window.plSetMode = m => { pl.mode=m; render(); };
+window.plMove = d => { const r=new Date(pl.ref); if(pl.mode==='semaine') r.setDate(r.getDate()+7*d); else r.setMonth(r.getMonth()+d); pl.ref=r; render(); };
+
+async function weekView(ref){
+  const lundi = monday(ref);
+  const days = [...Array(7)].map((_,i)=>{ const d=new Date(lundi); d.setDate(d.getDate()+i); return d; });
+  const missions = await fetchPlanning(iso(days[0]), iso(days[6]));
+  const { data: sites } = await sb.from('sites').select('*').eq('societe_id', S.societe.id).order('nom');
+  let t = '<div class="card" style="padding:10px 12px;overflow-x:auto"><table style="font-size:11px;border-collapse:collapse;min-width:100%">';
+  t += '<tr style="color:#8ea0bd"><td style="padding:5px 2px;width:30%">Site</td>' + days.map((d,i)=>'<td style="text-align:center">'+JOURS[i]+d.getDate()+'</td>').join('') + '</tr>';
+  (sites||[]).forEach(site => {
+    t += '<tr><td style="padding:5px 2px;font-weight:600;font-size:11px">'+esc(site.nom)+'</td>';
+    days.forEach(d => {
+      const ms = missions.filter(m => m.site_id===site.id && m.date===iso(d));
+      if(!ms.length){ t += '<td></td>'; return; }
+      const m = ms[0];
+      const ags = m.mission_agents || [];
+      if(!ags.length){ t += '<td><span class="chip free" onclick="location.hash=\'#/mission/'+m.id+'\'">libre</span></td>'; return; }
+      const first = ags[0].agents;
+      let cell = '<span style="position:relative;display:inline-block;width:34px;height:24px" onclick="location.hash=\'#/mission/'+m.id+'\'">';
+      cell += '<span style="position:absolute;left:0" class="chip">'+initials(first.prenom, first.nom)+'</span>';
+      if(ags.length>1) cell += '<span style="position:absolute;left:10px" class="chip more">+'+(ags.length-1)+'</span>';
+      cell += '</span>';
+      t += '<td>'+cell+'</td>';
+    });
+    t += '</tr>';
+  });
+  t += '</table><p class="small mut" style="margin-top:10px">■ vert : agent(s) planifié(s) &nbsp; ■ rouge : mission sans agent &nbsp;·&nbsp; +N : plusieurs agents</p></div>';
+  return t;
+}
+
+async function monthView(ref){
+  const y=ref.getFullYear(), mo=ref.getMonth();
+  const first=new Date(y,mo,1), last=new Date(y,mo+1,0);
+  const missions = await fetchPlanning(iso(first), iso(last));
+  const byDate = {};
+  missions.forEach(m => { const full=(m.mission_agents||[]).length>0; (byDate[m.date]=byDate[m.date]||[]).push(full); });
+  let t='<div class="card" style="padding:10px 12px"><table style="width:100%;font-size:10px;border-collapse:collapse;text-align:center"><tr style="color:#8ea0bd">'+JOURS.map(j=>'<td>'+j+'</td>').join('')+'</tr><tr>';
+  let offset=(first.getDay()+6)%7;
+  for(let i=0;i<offset;i++) t+='<td></td>';
+  for(let d=1; d<=last.getDate(); d++){
+    const ds=iso(new Date(y,mo,d));
+    const info=byDate[ds];
+    let bg='#0d2142', fg='#8ea0bd', extra='';
+    if(info){ bg = info.every(x=>x) ? '#1f6b4c' : '#7a3030'; fg='#eef2f8'; }
+    if(ds===today()) extra=';outline:2px solid #d8b46a';
+    t += '<td style="padding:3px 1px"><span class="calday" style="background:'+bg+';color:'+fg+extra+'">'+d+'</span></td>';
+    if((offset+d)%7===0) t+='</tr><tr>';
+  }
+  t+='</tr></table><p class="small mut" style="margin-top:10px">■ vert : jours planifiés &nbsp; ■ rouge : mission sans agent &nbsp; ■ gris : aucune mission</p></div>';
+  return t;
+}
+
+route('#/mission', async (id) => {
+  if(id==='new') return missionForm(null);
+  const { data: m } = await sb.from('missions').select('*, sites(nom), mission_agents(id, heure_debut, heure_fin, agents(*))').eq('id', id).maybeSingle();
+  if(!m){ toast('Mission introuvable'); location.hash='#/planning'; return; }
+  let rows = (m.mission_agents||[]).map(ma => {
+    const a=ma.agents; const bl=bloque(a);
+    return '<tr><td>'+esc(a.prenom+' '+a.nom)+'</td><td class="mut small">'+fmtH(ma.heure_debut||m.heure_debut)+'–'+fmtH(ma.heure_fin||m.heure_fin)+'</td><td style="text-align:right">'+
+      (bl.length? '<span class="badge b-alert">bloqué</span>' : '<span class="badge b-ok">planifié</span>')+'</td></tr>';
+  }).join('');
+  if(!rows) rows='<tr><td colspan="3" class="mut">Aucun agent affecté</td></tr>';
+  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+
+    hdr(esc(m.sites?m.sites.nom:'Mission'), fmtD(m.date)+' · '+fmtH(m.heure_debut)+' → '+fmtH(m.heure_fin))+
+    '<div class="card" style="padding:10px 12px"><table class="t">'+rows+'</table></div>'+
+    '<button class="btn2" onclick="location.hash=\'#/mission-edit/'+m.id+'\'">+ Affecter des agents</button>'+
+    '<button class="btn2" style="border-color:#8a3838;color:#ff9d8a" onclick="missionDelete(\''+m.id+'\')">Supprimer la mission</button>'+
+    bottombar('#/planning');
+});
+window.missionDelete = async (id) => {
+  if(!confirm('Supprimer cette mission ?')) return;
+  if(!confirm('Confirmer la suppression définitive ?')) return;
+  await sb.from('missions').delete().eq('id', id);
+  await logJournal('mission_supprimee', { mission_id: id });
+  toast('Mission supprimée'); location.hash='#/planning';
+};
+
+async function missionForm(missionId){
+  const { data: sites } = await sb.from('sites').select('*').eq('societe_id', S.societe.id).order('nom');
+  const { data: agents } = await sb.from('agents').select('*').eq('societe_id', S.societe.id).order('nom');
+  let m = null;
+  if(missionId){
+    const r = await sb.from('missions').select('*, mission_agents(*)').eq('id', missionId).maybeSingle(); m = r.data;
+  }
+  const sel = new Set((m && m.mission_agents ? m.mission_agents : []).map(x=>x.agent_id));
+  const agentRows = (agents||[]).map(a => {
+    const bl = bloque(a);
+    return '<label class="chk"><input type="checkbox" class="ms-ag" value="'+a.id+'"'+(sel.has(a.id)?' checked':'')+(bl.length?' disabled':'')+'>'+
+      esc(a.prenom+' '+a.nom)+(bl.length?' <span class="badge b-alert">'+esc(bl[0])+'</span>':'')+'</label>';
+  }).join('');
+  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+
+    hdr(missionId?'Affecter des agents':'Nouvelle mission', m? fmtD(m.date):'')+
+    (missionId? '' :
+    '<div class="lbl">Site</div><select id="mf-site" class="input">'+(sites||[]).map(s=>'<option value="'+s.id+'">'+esc(s.nom)+'</option>').join('')+'</select>'+
+    '<div class="lbl">Date</div><input id="mf-date" class="input" type="date" value="'+today()+'">'+
+    '<div style="display:flex"><div style="flex:1"><div class="lbl">Début</div><input id="mf-hd" class="input" type="time" value="06:00"></div><div style="flex:1"><div class="lbl">Fin</div><input id="mf-hf" class="input" type="time" value="18:00"></div></div>')+
+    '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Agents (plusieurs possibles)</p>'+agentRows+
+    '<p class="small mut" style="margin-top:8px">Un agent avec un document expiré et vérifié ne peut pas être planifié.</p></div>'+
+    '<button class="btn" id="mf-save">'+(missionId?'Enregistrer les affectations':'Créer la mission')+'</button>'+
+    bottombar('#/planning');
+  document.getElementById('mf-save').onclick = async () => {
+    const ids = [...document.querySelectorAll('.ms-ag:checked')].map(c=>c.value);
+    if(missionId){
+      await sb.from('mission_agents').delete().eq('mission_id', missionId);
+      if(ids.length) await sb.from('mission_agents').insert(ids.map(a=>({ mission_id: missionId, agent_id: a })));
+      await logJournal('mission_affectation', { mission_id: missionId, agents: ids });
+      toast('Affectations enregistrées'); location.hash='#/mission/'+missionId; return;
+    }
+    const date=document.getElementById('mf-date').value;
+    if(!date){ toast('Date requise'); return; }
+    const { data: nm, error } = await sb.from('missions').insert({
+      societe_id: S.societe.id, site_id: document.getElementById('mf-site').value,
+      date, heure_debut: document.getElementById('mf-hd').value, heure_fin: document.getElementById('mf-hf').value
+    }).select().single();
+    if(error){ toast('Erreur : '+error.message); return; }
+    if(ids.length) await sb.from('mission_agents').insert(ids.map(a=>({ mission_id: nm.id, agent_id: a })));
+    await logJournal('mission_creee', { mission_id: nm.id, agents: ids });
+    toast('Mission créée'); location.hash='#/planning';
+  };
+}
+route('#/mission-edit', id => missionForm(id));
+
+/* --- agents --- */
+route('#/agents', async () => {
+  if(S.role==='agent' && S.agent){ location.hash='#/agent/'+S.agent.id; return; }
+  const { data: agents } = await sb.from('agents').select('*').eq('societe_id', S.societe.id).order('nom');
+  const rows = (agents||[]).map(a => {
+    const bl = bloque(a);
+    return '<tr class="rowlink" onclick="location.hash=\'#/agent/'+a.id+'\'"><td style="font-weight:600">'+esc(a.prenom+' '+a.nom)+'</td><td>'+badgeDoc(a.carte_pro_expiration, a.carte_pro_statut)+'</td><td style="text-align:right">'+(bl.length?'<span class="badge b-alert">bloqué</span>':'')+'</td></tr>';
+  }).join('');
+  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Agents', (agents||[]).length+' agents')+
+    '<div class="card" style="padding:10px 12px"><table class="t">'+(rows||'<tr><td class="mut">Aucun agent</td></tr>')+'</table></div>'+
+    '<button class="btn2" onclick="location.hash=\'#/agent-new\'">+ Ajouter un agent</button>'+
+    bottombar('#/agents');
+});
