@@ -157,7 +157,9 @@ async function agentPlanning(){
   const finD = new Date(now.getFullYear(), now.getMonth()+1, 0);
   const { data: mas } = await sb.from('mission_agents').select('heure_debut, heure_fin, missions(date, heure_debut, heure_fin, sites(nom))').eq('agent_id', S.agent.id)
     .gte('missions.date', iso(debutD)).lte('missions.date', iso(finD));
-  const rows = (mas||[]).filter(x=>x.missions).map(ma => {
+  const rows = (mas||[]).filter(x=>x.missions)
+    .sort((a,b)=> (a.missions.date+(a.heure_debut||a.missions.heure_debut||'')) < (b.missions.date+(b.heure_debut||b.missions.heure_debut||'')) ? -1 : 1)
+    .map(ma => {
     const m=ma.missions;
     return '<tr><td style="font-weight:600">'+fmtD(m.date)+'</td><td class="mut small">'+fmtH(ma.heure_debut||m.heure_debut)+' → '+fmtH(ma.heure_fin||m.heure_fin)+'</td><td class="small">'+esc(m.sites?m.sites.nom:'')+'</td></tr>';
   }).join('');
