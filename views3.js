@@ -145,8 +145,7 @@ route('#/pointage', async () => {
   const { data: m } = await sb.from('missions').select('*, sites(nom), mission_agents!inner(agent_id)')
     .eq('societe_id', S.societe.id).eq('date', today()).eq('mission_agents.agent_id', S.agent.id).limit(1).maybeSingle();
   $app.innerHTML = '<div class="band">ABD 360 Management</div>'+
-    '<div class="hdr"><div style="width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#f7e7b8,#d8b46a 55%,#9c7c36);display:flex;align-items:center;justify-content:center;font-weight:800;color:#0a1a33;font-size:13px">'+initials(S.agent.prenom,S.agent.nom)+'</div>'+
-    '<div><h1>Bonjour '+esc(S.agent.prenom||'')+'</h1><p class="big">'+(m&&m.sites?esc(m.sites.nom)+' · '+fmtH(m.heure_debut)+' → '+fmtH(m.heure_fin):'pas de vacation prévue aujourd\'hui')+'</p></div></div>'+
+    hdr('Bonjour '+(S.agent.prenom||''), m?.sites ? m.sites.nom+' · '+fmtH(m.heure_debut)+' → '+fmtH(m.heure_fin) : 'Pas de vacation prévue aujourd’hui')+
     '<div class="card" style="text-align:center;padding:22px">'+
     '<div id="pt-btn" style="width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 30% 30%,'+(enService?'#c46a5a,#7a3030':'#2e8f6a,#1f6b4c')+');margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;color:#eafff5;cursor:pointer">'+(enService?'Fin du<br>service':'Prendre<br>le service')+'</div>'+
     '<p class="small mut" style="margin-top:14px">Un appui = heure + position GPS enregistrées</p></div>'+

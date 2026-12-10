@@ -21,28 +21,43 @@ function toast(msg, ms=2600){
   const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
   document.body.appendChild(t); setTimeout(()=>t.remove(), ms);
 }
-function spinner(txt){ $app.innerHTML='<div class="band">ABD 360 Management</div><div class="spinner">'+esc(txt||'Chargement…')+'</div>'; }
+function spinner(txt){ $app.innerHTML='<div class="band">ABD 360 Management</div>'+(S.role==='agent'?hdr('Chargement','',{showMenu:false}):'')+'<div class="spinner">'+esc(txt||'Chargement…')+'</div>'; }
+
+let contextVersion = 0;
+function clearCompanyLogo(){
+  if(S.logoUrl) URL.revokeObjectURL(S.logoUrl);
+  S.logoUrl = null;
+  document.querySelectorAll('.soc-logo').forEach(img=>{ img.hidden=true; img.removeAttribute('src'); });
+}
+function loadCompanyLogo(soc, version){
+  const path = soc?.logo_path;
+  if(!path || !path.startsWith(soc.id+'/Societe/Logo/')) return;
+  sb.storage.from('coffre').download(path).then(({data:logo})=>{
+    if(!logo || version!==contextVersion || !S.user || S.societe?.id!==soc.id || S.societe?.logo_path!==path) return;
+    S.logoUrl=URL.createObjectURL(logo);
+    document.querySelectorAll('.soc-logo').forEach(img=>{ img.src=S.logoUrl; img.hidden=false; });
+  }).catch(()=>{});
+}
 
 async function loadContext(){
+  const version = ++contextVersion;
+  clearCompanyLogo();
   const { data:{ user } } = await sb.auth.getUser();
+  if(version!==contextVersion) return false;
   S.user = user;
-  if(S.logoUrl){ URL.revokeObjectURL(S.logoUrl); S.logoUrl=null; }
   S.membre = S.agent = S.societe = S.role = null;
   if(!user) return false;
   const { data: membre } = await sb.from('membres').select('*').eq('user_id', user.id).limit(1).maybeSingle();
+  if(version!==contextVersion) return false;
   if(!membre || membre.blocked){ await sb.auth.signOut(); S.user = null; return false; }
   S.membre = membre; S.role = membre.role;
   if(membre && membre.societe_id){
     const { data: soc } = await sb.from('societes').select('*').eq('id', membre.societe_id).maybeSingle();
+    if(version!==contextVersion) return false;
     S.societe = soc;
-    if(soc?.logo_path && soc.logo_path.startsWith(soc.id+'/Societe/Logo/')){
-      sb.storage.from('coffre').download(soc.logo_path).then(({data:logo})=>{
-        if(!logo) return;
-        S.logoUrl=URL.createObjectURL(logo);
-        document.querySelectorAll('.soc-logo').forEach(img=>{ img.src=S.logoUrl; });
-      }).catch(()=>{});
-    }
+    loadCompanyLogo(soc, version);
     const { data: ag } = await sb.from('agents').select('*').eq('membre_id', membre.id).maybeSingle();
+    if(version!==contextVersion) return false;
     S.agent = ag;
   }
   if(S.role === 'superadmin'){
@@ -68,15 +83,21 @@ function bottombar(on){
   return '<nav class="bottombar" aria-label="Raccourcis">'+apNav().filter(([h])=>shortcuts.includes(h)).map(([h,i,l])=>
     '<a href="'+h+'" class="bb'+(on===h?' on':'')+'"'+(on===h?' aria-current="page"':'')+'><img class="icimg" alt="" src="'+i+'">'+l+'</a>').join('')+'</nav>';
 }
-function hdr(titre, sous){
-  const menu=S.user?'<button type="button" class="menu-btn" aria-label="Ouvrir le menu" onclick="openAppMenu()"><span aria-hidden="true">☰</span> Menu</button>':'';
-  return '<div class="hdr"><img src="icon.png" alt="ABD 360" class="app-logo">'+(S.logoUrl?'<img src="'+esc(S.logoUrl)+'" class="soc-logo" alt="'+esc(S.societe?.nom)+'">':'')+'<div class="hdr-text"><h1>'+esc(titre)+'</h1><p>'+esc(sous||'')+'</p></div>'+menu+'</div>';
+function brandLogos(){
+  const path = S.societe?.logo_path;
+  const scoped = S.user && path && path.startsWith(S.societe.id+'/Societe/Logo/');
+  return '<span class="brand-logos"><img src="icon.png" alt="ABD 360" class="app-logo">'+
+    (scoped?'<img class="soc-logo" alt="'+esc(S.societe.nom)+'"'+(S.logoUrl?' src="'+esc(S.logoUrl)+'"':' hidden')+'>':'')+'</span>';
+}
+function hdr(titre, sous, {showMenu=true}={}){
+  const menu=S.user&&showMenu?'<button type="button" class="menu-btn" aria-label="Ouvrir le menu" onclick="openAppMenu()"><span aria-hidden="true">☰</span> Menu</button>':'';
+  return '<div class="hdr'+(S.user&&S.societe&&(S.role==='agent'||S.role==='dirigeant')?' hdr-societe':'')+'">'+brandLogos()+'<div class="hdr-text"><h1>'+esc(titre)+'</h1><p>'+esc(sous||'')+'</p></div>'+menu+'</div>';
 }
 function openAppMenu(){
   if(!S.user || document.getElementById('app-menu')) return;
   const dialog=document.createElement('dialog');dialog.id='app-menu';dialog.className='app-menu';
   dialog.setAttribute('aria-labelledby','app-menu-title');
-  dialog.innerHTML='<div class="app-menu-heading"><h2 id="app-menu-title">ABD 360 Management</h2><button type="button" aria-label="Fermer le menu" data-close-menu autofocus>×</button></div><nav class="app-menu-grid" aria-label="Toutes les rubriques">'+apNav().map(([h,i,l])=>'<a class="tile home-link" href="'+h+'"><img src="'+i+'" alt=""><span>'+l+'</span></a>').join('')+'</nav>';
+  dialog.innerHTML='<div class="app-menu-heading">'+(S.societe&&(S.role==='agent'||S.role==='dirigeant')?brandLogos():'')+'<h2 id="app-menu-title">ABD 360 Management</h2><button type="button" aria-label="Fermer le menu" data-close-menu autofocus>×</button></div><nav class="app-menu-grid" aria-label="Toutes les rubriques">'+apNav().map(([h,i,l])=>'<a class="tile home-link" href="'+h+'"><img src="'+i+'" alt=""><span>'+l+'</span></a>').join('')+'</nav>';
   document.body.append(dialog);
   dialog.addEventListener('close',()=>dialog.remove());
   dialog.querySelector('[data-close-menu]').onclick=()=>dialog.close();
@@ -147,8 +168,8 @@ async function render(){
   if(S.role==='superadmin' && !S.societe && !['','admin','veille','login','reset'].includes(path)){ location.hash='#/'; return; }
   const fn = routes['#/'+path] || routes['#/'];
   spinner();
-  try{ await fn(arg); }catch(e){ console.error(e); $app.innerHTML = '<div class="band">ABD 360 Management</div><div class="spinner">Une erreur est survenue.<br><span class="small">'+esc(e.message||e)+'</span></div>'; }
+  try{ await fn(arg); }catch(e){ console.error(e); $app.innerHTML = '<div class="band">ABD 360 Management</div>'+(S.role==='agent'?hdr('ABD 360',''):'')+'<div class="spinner">Une erreur est survenue.<br><span class="small">'+esc(e.message||e)+'</span></div>'; }
 }
 window.addEventListener('hashchange', render);
 
-async function logout(){ await sb.auth.signOut(); S.user=null; location.hash='#/login'; }
+async function logout(){ ++contextVersion; clearCompanyLogo(); S.user=S.membre=S.agent=S.societe=S.role=null; document.getElementById('app-menu')?.close(); await sb.auth.signOut(); location.hash='#/login'; }
