@@ -7,17 +7,110 @@ route('#/coffre', async (sub) => {
   const parts = sub ? sub.split('/').map(decodeURIComponent) : [];
   if(parts.some(p=>!p||p==='.'||p==='..'||p.includes('/')||p.includes('\\'))){location.hash='#/coffre';return;}
   const scope=personal ? S.societe.id+'/MesDocuments/'+S.agent.id+'/' : S.societe.id+'/';
-  const prefix = scope + (parts.length ? parts.join('/')+'/' : '');
-  const { data: objs } = await sb.storage.from('coffre').list(prefix, { limit: 200 });
+  /* racine virtuelle dirigeant : 3 entrées seulement (validé le 10/12 à 16h30). Affichage seul : objets et droits inchangés. */
+  if(!personal && parts.length===0){
+    $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Coffre','documents privés de votre société')+
+      '<a class="fold coffre-link" href="#/coffre/Agents">📁 Agents</a>'+
+      '<a class="fold coffre-link" href="#/coffre/Documents société">📁 Documents société</a>'+
+      '<a class="fold coffre-link" href="#/coffre/SousTraitants">📁 Sous-traitants</a>'+
+      bottombar('#/coffre');
+    return;
+  }
+  /* mapping virtuel -> préfixe physique (aucun déplacement réel) */
+  let virt = null;
+  if(!personal && parts[0]==='Documents société'){
+    if(parts.length===1) virt = { prefix: scope+'Societe/', inject:true };
+    else if(parts[1]==='Archives Sekur') virt = { prefix: scope+'Sekur/'+(parts.length>2 ? parts.slice(2).join('/')+'/' : '') };
+    else if(parts[1]==='À classer') virt = { aclasser:true };
+    else virt = { prefix: scope+'Societe/'+parts.slice(1).join('/')+'/' };
+  }
+  const prefix = virt && virt.prefix ? virt.prefix : (scope + (parts.length ? parts.join('/')+'/' : ''));
+  /* page « À classer » (dirigeant seul) : pièces d'archive sans rattachement validé. Objets et droits inchangés. */
+  if(virt && virt.aclasser){
+    const arch = ['CONTROLES CARTE PRO 07-2025','CONTROLES CNAPS','SST'];
+    const all = [];
+    for(const d of arch){
+      const r = await sb.storage.from('coffre').list(scope+d+'/', { limit: 300 });
+      (r.data||[]).filter(o=>o.id!==null).forEach(o => all.push({ dir:d, name:o.name, size:o.metadata&&o.metadata.size }));
+    }
+    const { data: idxRows } = await sb.from('coffre_index').select('chemin, agent_id, statut').eq('societe_id', S.societe.id);
+    const byPath = {}; (idxRows||[]).forEach(r => byPath[r.chemin] = r);
+    const pend = all.filter(f => { const r = byPath[scope+f.dir+'/'+f.name]; return !r || r.statut!=='valide'; });
+    const { data: ags2 } = await sb.from('agents').select('id, nom, prenom').eq('societe_id', S.societe.id);
+    const toks = n => (n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    const propOf = f => {
+      const r = byPath[scope+f.dir+'/'+f.name];
+      if(r && r.statut==='rejete') return null;
+      const tk = new Set(toks(f.name));
+      const cand = (ags2||[]).filter(a => toks(a.nom).every(t=>tk.has(t)) && a.prenom && toks(a.prenom).every(t=>tk.has(t)));
+      return cand.length===1 ? cand[0] : null;
+    };
+    const dispN = n => n.replace(/^[0-9a-f-]{36}-/, '');
+    let h = '<div class="band">ABD 360 Management</div>'+hdr('À classer','pièces sans rattachement validé · visible par vous seul')+
+      '<p class="small mut" style="margin:0 18px 8px"><a style="color:#f3dca0" href="#/coffre">Coffre</a> / <a style="color:#f3dca0" href="#/coffre/Documents société">Documents société</a> / À classer</p>'+
+      '<p class="small mut" style="margin:0 18px 10px">Les fichiers restent à leur emplacement d’origine. Un nom dans un titre est un indice, pas une garantie d’identité : validez chaque rattachement vous-même.</p>';
+    const props = pend.map((f,i)=>({f,i,ag:propOf(f)})).filter(x=>x.ag);
+    if(props.length){
+      h += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Rattachements proposés ('+props.length+') · à valider un par un</p>'+
+        props.map(x=>'<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><p class="small" style="flex:1;margin:0">'+esc(dispN(x.f.name))+'<br><span class="mut">→ '+esc(x.ag.prenom+' '+x.ag.nom)+'</span></p>'+
+        '<button class="btn" style="padding:6px 10px;font-size:12px;width:auto" data-rv-ok="'+x.i+'" data-rv-ag="'+x.ag.id+'">Valider</button>'+
+        '<button class="btn2" style="padding:6px 10px;font-size:12px;width:auto" data-rv-no="'+x.i+'">Écarter</button></div>').join('')+'</div>';
+    }
+    h += pend.map((f,i)=>'<span class="fold-wrap"><button class="fold coffre-link" type="button" data-ac-file="'+i+'">📄 '+esc(dispN(f.name))+' <span class="small mut">'+esc(f.dir)+(f.size?' · '+Math.round(f.size/1024)+' Ko':'')+'</span></button></span>').join('');
+    if(!pend.length) h += '<p class="mut small" style="margin:10px 18px">Rien à classer</p>';
+    h += bottombar('#/coffre');
+    $app.innerHTML = h;
+    document.querySelectorAll('[data-ac-file]').forEach(b => b.onclick = async () => {
+      const f = pend[Number(b.dataset.acFile)]; if(!f||b.disabled) return;
+      b.disabled = true;
+      const { data, error } = await sb.storage.from('coffre').download(scope+f.dir+'/'+f.name);
+      b.disabled = false;
+      if(error||!data){ toast('Accès au document impossible.'); return; }
+      const a = document.createElement('a'); a.download = f.name; a.href = URL.createObjectURL(data); a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+    });
+    const decide = async (i, agId, statut) => {
+      const f = pend[i]; if(!f) return;
+      const row = { societe_id:S.societe.id, chemin:scope+f.dir+'/'+f.name, agent_id:agId, statut, source:'validation-dirigeant', maj_par:S.user.id, maj_le:new Date().toISOString() };
+      const { error } = await sb.from('coffre_index').upsert(row, { onConflict:'societe_id,chemin' });
+      if(error){ toast('Enregistrement impossible.'); return; }
+      toast(statut==='valide' ? 'Rattaché au dossier agent' : 'Proposition écartée'); render();
+    };
+    document.querySelectorAll('[data-rv-ok]').forEach(b => b.onclick = () => decide(Number(b.dataset.rvOk), b.dataset.rvAg, 'valide'));
+    document.querySelectorAll('[data-rv-no]').forEach(b => b.onclick = () => decide(Number(b.dataset.rvNo), null, 'rejete'));
+    return;
+  }
+  const { data: objs } = virt && virt.aclasser ? { data: [] } : await sb.storage.from('coffre').list(prefix, { limit: 200 });
   const folders = (objs||[]).filter(o => o.id === null);
   const files = (objs||[]).filter(o => o.id !== null);
+  /* pièces rattachées validées par le dirigeant : entrées virtuelles dans le dossier agent (fichier à son emplacement d'origine) */
+  if(!personal && parts.length===2 && parts[0]==='Agents'){
+    const nA = x => (x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
+    const { data: agsV } = await sb.from('agents').select('id, nom, prenom').eq('societe_id', S.societe.id);
+    const fk = nA(parts[1]);
+    const cv = (agsV||[]).filter(a => nA(a.nom)+nA(a.prenom)===fk || nA(a.prenom)+nA(a.nom)===fk);
+    if(cv.length===1){
+      const { data: vr } = await sb.from('coffre_index').select('chemin, maj_le').eq('societe_id', S.societe.id).eq('agent_id', cv[0].id).eq('statut', 'valide');
+      (vr||[]).forEach(r => files.push({ id:'virt-'+r.chemin, name:'📎 '+r.chemin.split('/').pop(), _virt:r.chemin, created_at:r.maj_le, metadata:{size:0} }));
+    }
+  }
   const coffreRoute = p => '#/coffre'+(p.length ? '/'+p.map(encodeURIComponent).join('/') : '');
   const crumbs = ['<a style="color:#f3dca0" href="#/coffre">'+(personal?'Mes documents':'Coffre')+'</a>'];
   parts.forEach((p,i)=>crumbs.push('<a style="color:#f3dca0" href="'+esc(coffreRoute(parts.slice(0,i+1)))+'">'+esc(p)+'</a>'));
   let html = '<div class="band">ABD 360 Management</div>'+(personal?hdr('Mes documents','Pièces qui vous concernent et dépôts à votre dirigeant'):hdr('Coffre','documents privés de votre société'))+
     '<p class="small mut" style="margin:0 18px 8px">'+crumbs.join(' / ')+'</p>';
   html += folders.map(f=>'<a class="fold coffre-link" href="'+esc(coffreRoute(parts.concat([f.name])))+'">📁 '+esc(f.name)+'</a>').join('');
-  const canDel = f => personal ? parts[0]==='Depots' : true;
+  if(virt && virt.inject){
+    let nAC = 0;
+    for(const d of ['CONTROLES CARTE PRO 07-2025','CONTROLES CNAPS','SST']){
+      const r = await sb.storage.from('coffre').list(scope+d+'/', { limit: 300 });
+      nAC += (r.data||[]).filter(o=>o.id!==null).length;
+    }
+    const { data: vals } = await sb.from('coffre_index').select('id').eq('societe_id', S.societe.id).eq('statut', 'valide');
+    nAC -= (vals||[]).length;
+    html += '<a class="fold coffre-link" href="#/coffre/Documents société/Archives Sekur">📁 Archives Sekur <span class="small mut">plannings 2024 – 2026</span></a>'+
+            '<a class="fold coffre-link" href="#/coffre/Documents société/À classer">🗂 À classer ('+nAC+') <span class="small mut">visible par vous seul</span></a>';
+  }
+  const canDel = f => f._virt ? false : (personal ? parts[0]==='Depots' : true);
   const dispName = n => n.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/, '');
 
   /* dossier d'un agent : section plannings & heures (depuis la base, pas de fichiers) */
@@ -124,7 +217,7 @@ route('#/coffre', async (sub) => {
     const f=shown[Number(button.dataset.coffreFile)];
     if(!f||button.disabled) return;
     button.disabled=true;
-    const {data,error}=await sb.storage.from('coffre').download(prefix+f.name);
+    const {data,error}=await sb.storage.from('coffre').download(f._virt || prefix+f.name);
     button.disabled=false;
     if(error||!data){toast('Accès au document impossible.');return;}
     const a=document.createElement('a');a.download=f.name;a.href=URL.createObjectURL(data);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
