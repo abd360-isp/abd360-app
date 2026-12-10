@@ -455,7 +455,7 @@ route('#/pti-ack', async (tok) => {
     ev.target.disabled = true; let msg;
     try{
       const r = await sb.functions.invoke('pti-ack', { body: { token: tok } });
-      msg = r.error ? 'Lien invalide ou expiré.' : ((r.data && r.data.deja) ? 'Réception déjà confirmée ('+r.data.deja+').' : 'Réception confirmée. Merci !');
+      msg = r.error ? ((r.data && (r.data.error==='expire'||r.data.error==='introuvable'||r.data.error==='invalide')) ? 'Lien invalide ou expiré.' : 'Service d’accusé non connecté pour le moment.') : ((r.data && r.data.deja) ? 'Réception déjà confirmée ('+r.data.deja+').' : 'Réception confirmée. Merci !');
     }catch(e){ msg = 'Service d’accusé non connecté pour le moment.'; }
     document.getElementById('ack-res').textContent = msg;
   };
