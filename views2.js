@@ -36,7 +36,7 @@ async function weekView(ref){
   const missions = await fetchPlanning(iso(days[0]), iso(days[6]));
   const { data: sites } = await sb.from('sites').select('*').eq('societe_id', S.societe.id).order('nom');
   let t = '<div class="card" style="padding:10px 12px;overflow-x:auto"><table style="font-size:11px;border-collapse:collapse;min-width:100%">';
-  t += '<tr style="color:#8ea0bd"><td style="padding:5px 2px;width:30%">Site</td>' + days.map((d,i)=>'<td style="text-align:center">'+JOURS[i]+d.getDate()+'</td>').join('') + '</tr>';
+  t += '<tr style="color:#8ea0bd"><td style="padding:5px 2px;width:30%">Site</td>' + days.map((d,i)=>'<td style="text-align:center;cursor:pointer" onclick="location.hash=\'#/jour/'+iso(d)+'\'">'+JOURS[i]+d.getDate()+'</td>').join('') + '</tr>';
   (sites||[]).forEach(site => {
     t += '<tr><td style="padding:5px 2px;font-weight:600;font-size:11px">'+colorDot(site.couleur)+esc(site.nom)+'</td>';
     days.forEach(d => {
@@ -74,12 +74,34 @@ async function monthView(ref){
     if(info){ bg = info.every(x=>x.full) ? '#1f6b4c' : '#7a3030'; fg='#eef2f8'; }
     if(ds===today()) extra=';outline:2px solid #d8b46a';
     const colors=[...new Set((info||[]).map(x=>x.color).filter(Boolean))].slice(0,3);
-    t += '<td style="padding:3px 1px"><span class="calday" style="background:'+bg+';color:'+fg+extra+'">'+d+'</span>'+(colors.length?'<span class="month-dots">'+colors.map(colorDot).join('')+'</span>':'')+'</td>';
+    t += '<td style="padding:3px 1px"><span class="calday" style="background:'+bg+';color:'+fg+extra+';cursor:pointer" onclick="location.hash=\'#/jour/'+ds+'\'">'+d+'</span>'+(colors.length?'<span class="month-dots">'+colors.map(colorDot).join('')+'</span>':'')+'</td>';
     if((offset+d)%7===0) t+='</tr><tr>';
   }
   t+='</tr></table><p class="small mut" style="margin-top:10px">■ vert : jours planifiés &nbsp; ■ rouge : mission sans agent &nbsp; ■ gris : aucune mission</p></div>';
   return t;
 }
+
+route('#/jour', async (date) => {
+  if(S.role==='agent'){ location.hash='#/planning'; return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')){ location.hash='#/planning'; return; }
+  const missions = (await fetchPlanning(date, date))
+    .sort((a,b)=> (a.heure_debut||'') < (b.heure_debut||'') ? -1 : 1);
+  let rows = missions.map(m => {
+    const ags=(m.mission_agents||[]);
+    const agentsLbl = ags.length
+      ? ags.map(ma=>esc(dispAgent(ma.agents||{}))+badgeST(ma.agents)).join(' · ')
+      : '<span class="badge b-alert">sans agent</span>';
+    return '<div class="card" style="padding:10px 12px;cursor:pointer" onclick="location.hash=\'#/mission/'+m.id+'\'">'+
+      '<p style="font-weight:700;margin-bottom:4px">'+colorDot(m.sites&&m.sites.couleur)+esc(m.sites?m.sites.nom:'Mission')+' <span class="mut small">· '+fmtH(m.heure_debut)+' → '+fmtH(m.heure_fin)+'</span></p>'+
+      '<p class="small">'+agentsLbl+'</p></div>';
+  }).join('');
+  if(!rows) rows='<div class="card"><p class="mut">Aucune mission ce jour.</p></div>';
+  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+
+    hdr(fmtD(date), missions.length ? missions.length+' mission(s)' : 'aucune mission')+
+    rows+
+    '<button class="btn2" onclick="location.hash=\'#/mission/new\'">+ Nouvelle mission</button>'+
+    bottombar('#/planning');
+});
 
 route('#/mission', async (id) => {
   if(id==='new') return missionForm(null);
