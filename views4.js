@@ -19,15 +19,50 @@ route('#/coffre', async (sub) => {
   html += folders.map(f=>'<a class="fold coffre-link" href="'+esc(coffreRoute(parts.concat([f.name])))+'">📁 '+esc(f.name)+'</a>').join('');
   const canDel = f => personal ? parts[0]==='Depots' : true;
   const dispName = n => n.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/, '');
-  html += files.map((f,i)=>'<span class="fold-wrap"><button class="fold coffre-link" type="button" data-coffre-file="'+i+'">📄 '+esc(dispName(f.name))+' <span class="small mut">'+(f.metadata&&f.metadata.size?Math.round(f.metadata.size/1024)+' Ko':'')+'</span></button>'+(canDel(f)?'<button class="coffre-del" type="button" title="Supprimer" data-coffre-del="'+i+'" aria-label="Supprimer '+esc(f.name)+'">✕</button>':'')+'</span>').join('');
-  if(!folders.length && !files.length) html += '<p class="mut small" style="margin:10px 18px">Dossier vide</p>';
+
+  /* dossier d'un agent : section plannings & heures (depuis la base, pas de fichiers) */
+  if(!personal && parts.length===2 && parts[0]==='Agents'){
+    const normS = x => (x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
+    const { data: ags } = await sb.from('agents').select('id, nom, prenom').eq('societe_id', S.societe.id);
+    const fKey = normS(parts[1]);
+    const cand = (ags||[]).filter(a => normS(a.nom)+normS(a.prenom)===fKey || normS(a.prenom)+normS(a.nom)===fKey);
+    if(cand.length===1){
+      const ag = cand[0];
+      const now = new Date();
+      const m0 = iso(new Date(now.getFullYear(), now.getMonth(), 1));
+      const m1 = iso(new Date(now.getFullYear(), now.getMonth()+1, 0));
+      const { data: mas } = await sb.from('mission_agents').select('heure_debut, heure_fin, missions!inner(date, societe_id)').eq('agent_id', ag.id).eq('missions.societe_id', S.societe.id).gte('missions.date', m0).lte('missions.date', m1);
+      const stt = statsMois(mas||[]);
+      const moisNom = now.toLocaleDateString('fr-FR',{month:'long', year:'numeric'});
+      const stat = (v,l)=>'<div style="flex:1;min-width:56px;text-align:center"><p style="font-size:18px;font-weight:700;color:#f3dca0;margin:0">'+v+'</p><p class="small mut" style="margin:2px 0 0">'+l+'</p></div>';
+      html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Plannings &amp; heures · '+moisNom+'</p>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">'+stat(stt.h,'heures')+stat(stt.j,'jours')+stat(stt.hn,'nuit (h)')+stat(stt.hd,'dimanche (h)')+'</div>'+
+        '<button class="btn2" style="margin-top:10px" onclick="location.hash=\'#/planning-pdf/'+ag.id+'\'">Planning mensuel imprimable (PDF)</button>'+
+        '<p class="small mut" style="margin-top:6px">Généré depuis la base (missions), pas de fichier à gérer.</p></div>';
+    }
+  }
+
+  /* vue par mois : regroupement d'affichage uniquement, fichiers inchangés */
+  const byMonth = {};
+  files.forEach(f => { const k = (f.created_at||'').slice(0,7) || '—'; (byMonth[k]=byMonth[k]||[]).push(f); });
+  const months = Object.keys(byMonth).filter(k=>k!=='—').sort().reverse();
+  const moisLbl = k => { const d=new Date(k+'-15T12:00:00'); return d.toLocaleDateString('fr-FR',{month:'long', year:'numeric'}); };
+  const selMois = window._coffreMois && (window._coffreMois.key===parts.join('/')) ? window._coffreMois.mois : null;
+  if(months.length>1){
+    html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px">'+
+      '<button class="'+(selMois?'btn2':'btn')+'" style="padding:6px 10px;font-size:12px;width:auto" onclick="coffreMois(\''+esc(parts.join('/'))+'\',null)">Tout</button>'+
+      months.map(k=>'<button class="'+(selMois===k?'btn':'btn2')+'" style="padding:6px 10px;font-size:12px;width:auto" onclick="coffreMois(\''+esc(parts.join('/'))+'\',\''+k+'\')">'+moisLbl(k)+' ('+byMonth[k].length+')</button>').join('')+'</div>';
+  }
+  const shown = selMois ? (byMonth[selMois]||[]) : files;
+  html += shown.map((f,i)=>'<span class="fold-wrap"><button class="fold coffre-link" type="button" data-coffre-file="'+i+'">📄 '+esc(dispName(f.name))+' <span class="small mut">'+(f.metadata&&f.metadata.size?Math.round(f.metadata.size/1024)+' Ko':'')+'</span></button>'+(canDel(f)?'<button class="coffre-del" type="button" title="Supprimer" data-coffre-del="'+i+'" aria-label="Supprimer '+esc(f.name)+'">✕</button>':'')+'</span>').join('');
+  if(!folders.length && !shown.length) html += '<p class="mut small" style="margin:10px 18px">Dossier vide</p>';
   html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Ajouter un document ici</p>'+
     '<input type="file" id="cf-file" class="input" '+(personal?'accept="application/pdf,image/png,image/jpeg,image/webp"':'')+' style="padding:10px">'+
     '<button class="btn" id="cf-up" style="margin:8px 0 0;width:100%">Envoyer dans le coffre</button></div>';
   html += bottombar('#/coffre');
   $app.innerHTML = html;
   document.querySelectorAll('[data-coffre-file]').forEach(button => button.onclick = async () => {
-    const f=files[Number(button.dataset.coffreFile)];
+    const f=shown[Number(button.dataset.coffreFile)];
     if(!f||button.disabled) return;
     button.disabled=true;
     const {data,error}=await sb.storage.from('coffre').download(prefix+f.name);
@@ -36,7 +71,7 @@ route('#/coffre', async (sub) => {
     const a=document.createElement('a');a.download=f.name;a.href=URL.createObjectURL(data);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   });
   document.querySelectorAll('[data-coffre-del]').forEach(btn => btn.onclick = async () => {
-    const f=files[Number(btn.dataset.coffreDel)];
+    const f=shown[Number(btn.dataset.coffreDel)];
     if(!f||btn.disabled) return;
     if(!confirm('Supprimer définitivement « '+f.name+' » ?')) return;
     btn.disabled=true;
@@ -216,3 +251,4 @@ window.socNew = async () => {
   if(!ok){ location.hash='#/login'; }
   render();
 })();
+window.coffreMois = (key, mois) => { window._coffreMois = { key, mois }; render(); };
