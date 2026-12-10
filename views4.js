@@ -179,7 +179,11 @@ route('#/coffre', async (sub) => {
     if(selMo==='sans-mois') return !!(x.per && x.per.y===effY && !x.per.mo);
     return !!(x.per && x.per.y===effY && x.per.mo===selMo);
   };
-  const shown = infos.filter(match).map(x=>x.f);
+  const shown0 = infos.filter(match).map(x=>x.f);
+  /* règle 10/12 16h31 : les contrôles carte pro / CNAPS rattachés apparaissent dans une rubrique dédiée du dossier agent */
+  const vC = shown0.filter(f=>f._virt && /cnaps|carte pro/i.test(f.name));
+  const vO = shown0.filter(f=>f._virt && !/cnaps|carte pro/i.test(f.name));
+  const shown = shown0.filter(f=>!f._virt).concat(vC, vO);
   if(files.length){
     const chip = (on, attrs, lbl) => '<button type="button" class="'+(on?'btn':'btn2')+'" style="padding:6px 10px;font-size:12px;width:auto" '+attrs+'>'+lbl+'</button>';
     const cats = [...new Set(infos.map(x=>x.cat))].sort();
@@ -203,7 +207,10 @@ route('#/coffre', async (sub) => {
       html += '<p class="small mut" style="margin:0 0 10px">Aucune période identifiable dans les noms de documents : tout est classé en « Période inconnue ».</p>';
     }
   }
-  html += shown.map((f,i)=>'<span class="fold-wrap"><button class="fold coffre-link" type="button" data-coffre-file="'+i+'">📄 '+esc(dispName(f.name))+' <span class="small mut">'+(f.metadata&&f.metadata.size?Math.round(f.metadata.size/1024)+' Ko':'')+'</span></button>'+(canDel(f)?'<button class="coffre-del" type="button" title="Supprimer" data-coffre-del="'+i+'" aria-label="Supprimer '+esc(f.name)+'">✕</button>':'')+'</span>').join('');
+  const rowF = f => { const i = shown.indexOf(f); return '<span class="fold-wrap"><button class="fold coffre-link" type="button" data-coffre-file="'+i+'">📄 '+esc(dispName(f.name))+' <span class="small mut">'+(f.metadata&&f.metadata.size?Math.round(f.metadata.size/1024)+' Ko':'')+'</span></button>'+(canDel(f)?'<button class="coffre-del" type="button" title="Supprimer" data-coffre-del="'+i+'" aria-label="Supprimer '+esc(f.name)+'">✕</button>':'')+'</span>'; };
+  html += shown.filter(f=>!f._virt).map(rowF).join('');
+  if(vC.length) html += '<p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin:12px 0 4px">Contrôles CNAPS · carte professionnelle</p>'+vC.map(rowF).join('');
+  if(vO.length) html += '<p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin:12px 0 4px">Autres pièces rattachées</p>'+vO.map(rowF).join('');
   if(!folders.length && !shown.length) html += '<p class="mut small" style="margin:10px 18px">Dossier vide</p>';
   html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Ajouter un document ici</p>'+
     '<input type="file" id="cf-file" class="input" '+(personal?'accept="application/pdf,image/png,image/jpeg,image/webp"':'')+' style="padding:10px">'+
