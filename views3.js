@@ -35,6 +35,18 @@ route('#/agent', async (id) => {
   let html = '<div class="band">ABD 360 Management</div>'+
     '<div class="hdr"><div style="width:38px;height:38px;border-radius:14px;background:radial-gradient(circle at 30% 30%,#f7e7b8,#d8b46a 55%,#9c7c36);display:flex;align-items:center;justify-content:center;font-weight:800;color:#0a1a33;font-size:13px">'+initAgent(a)+'</div>'+
     '<div><h1>'+esc(dispAgent(a))+badgeST(a)+'</h1><p>'+esc(isST(a)?(a.nom+' · sous-traitance'):(a.type_contrat||'Agent de sécurité'))+(a.date_debut_contrat?' · depuis '+fmtD(a.date_debut_contrat):'')+'</p></div></div>';
+  if(isDir){
+    const now = new Date();
+    const m0 = iso(new Date(now.getFullYear(), now.getMonth(), 1));
+    const m1 = iso(new Date(now.getFullYear(), now.getMonth()+1, 0));
+    const { data: mas } = await sb.from('mission_agents').select('heure_debut, heure_fin, missions!inner(date, societe_id)').eq('agent_id', id).eq('missions.societe_id', S.societe.id).gte('missions.date', m0).lte('missions.date', m1);
+    const stt = statsMois(mas||[]);
+    const moisNom = now.toLocaleDateString('fr-FR',{month:'long', year:'numeric'});
+    const stat = (v,l)=>'<div style="flex:1;min-width:64px;text-align:center"><p style="font-size:20px;font-weight:700;color:#f3dca0;margin:0">'+v+'</p><p class="small mut" style="margin:2px 0 0">'+l+'</p></div>';
+    html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Activité · '+moisNom+'</p>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">'+stat(stt.h,'heures')+stat(stt.j,'jours')+stat(stt.hn,'dont nuit (h)')+stat(stt.hd,'dimanche (h)')+'</div>'+
+      '<p class="small mut" style="margin-top:8px">Calculé depuis le planning (missions affectées). Nuit : 21 h – 6 h.</p></div>';
+  }
   if(bl.length) html += '<div class="blockcard"><p style="font-size:13px;font-weight:700;color:#ff9d8a">⛔ Planification bloquée</p><p class="small" style="color:#e8b7ac;margin-top:2px">'+esc(bl.join(' · '))+'</p></div>';
   html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Documents &amp; habilitations</p><table class="t">'+
     '<tr><td>Carte professionnelle</td><td class="mut small">'+esc(a.carte_pro_numero||'—')+'</td><td style="text-align:right">'+badgeDoc(a.carte_pro_expiration, a.carte_pro_statut)+'</td></tr>'+

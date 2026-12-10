@@ -107,6 +107,25 @@ async function logJournal(action, details){
   try{ await sb.from('journal').insert({ societe_id: S.societe ? S.societe.id : null, user_id: S.user ? S.user.id : null, action, details: details||{} }); }catch(e){}
 }
 
+/* --- activite d'un agent sur un mois (depuis le planning) --- */
+function statsMois(rows){
+  let h=0, hn=0, hd=0; const days=new Set();
+  (rows||[]).forEach(r => {
+    const m = r.missions || {};
+    const d = m.date;
+    if(!d || !r.heure_debut || !r.heure_fin) return;
+    const p1 = r.heure_debut.split(':'), p2 = r.heure_fin.split(':');
+    let s = (+p1[0]) + (+p1[1])/60, e = (+p2[0]) + (+p2[1])/60;
+    if(e<=s) e += 24;
+    h += e-s;
+    const n1 = Math.max(s,21), n2 = Math.min(e,30);
+    if(n2>n1) hn += n2-n1;
+    days.add(d);
+    if(new Date(d+'T12:00:00').getDay()===0) hd += e-s;
+  });
+  return { h: Math.round(h*10)/10, hn: Math.round(hn*10)/10, hd: Math.round(hd*10)/10, j: days.size };
+}
+
 /* --- journal de securite des connexions (reussies + echouees) --- */
 async function secLog(email, ok){
   try{

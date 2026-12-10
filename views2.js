@@ -176,16 +176,39 @@ route('#/mission-edit', id => missionForm(id));
 /* --- agents --- */
 route('#/agents', async () => {
   if(S.role==='agent' && S.agent){ location.hash='#/agent/'+S.agent.id; return; }
+  const filtre = window._agFiltre || 'tous';
   const { data: agents } = await sb.from('agents').select('*').eq('societe_id', S.societe.id).order('nom');
-  const rows = (agents||[]).map(a => {
+  let planned = null, periode = '';
+  if(filtre!=='tous'){
+    const now = new Date();
+    let d0, d1;
+    if(filtre==='semaine'){
+      const dow = (now.getDay()+6)%7;
+      d0 = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate()-dow));
+      d1 = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate()-dow+6));
+      periode = 'semaine en cours';
+    } else {
+      d0 = iso(new Date(now.getFullYear(), now.getMonth(), 1));
+      d1 = iso(new Date(now.getFullYear(), now.getMonth()+1, 0));
+      periode = now.toLocaleDateString('fr-FR',{month:'long', year:'numeric'});
+    }
+    const { data: ms } = await sb.from('missions').select('mission_agents(agent_id)').eq('societe_id', S.societe.id).gte('date', d0).lte('date', d1);
+    planned = new Set();
+    (ms||[]).forEach(m => (m.mission_agents||[]).forEach(ma => planned.add(ma.agent_id)));
+  }
+  const list = (agents||[]).filter(a => !planned || planned.has(a.id));
+  const rows = list.map(a => {
     const bl = bloque(a);
     return '<tr class="rowlink" onclick="location.hash=\'#/agent/'+a.id+'\'"><td style="font-weight:600">'+esc(dispAgent(a))+badgeST(a)+'</td><td>'+badgeDoc(a.carte_pro_expiration, a.carte_pro_statut)+'</td><td style="text-align:right">'+(bl.length?'<span class="badge b-alert">bloqué</span>':'')+'</td></tr>';
   }).join('');
-  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Agents', (agents||[]).length+' agents')+
-    '<div class="card" style="padding:10px 12px"><table class="t">'+(rows||'<tr><td class="mut">Aucun agent</td></tr>')+'</table></div>'+
+  const fbtn = (k,l)=>'<button class="'+(filtre===k?'btn':'btn2')+'" style="padding:8px 12px;font-size:12px;width:auto" onclick="agFiltre(\''+k+'\')">'+l+'</button>';
+  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Agents', list.length+' agent'+(list.length>1?'s':'')+(periode?' · '+periode:''))+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px">'+fbtn('tous','Tous')+fbtn('semaine','Planifiés · semaine')+fbtn('mois','Planifiés · mois')+'</div>'+
+    '<div class="card" style="padding:10px 12px"><table class="t">'+(rows||'<tr><td class="mut">Aucun agent planifié sur cette période</td></tr>')+'</table></div>'+
     '<button class="btn2" onclick="location.hash=\'#/agent-new\'">+ Ajouter un agent</button>'+
     bottombar('#/agents');
 });
+window.agFiltre = k => { window._agFiltre = k; render(); };
 
 route('#/param-sites', async () => {
   if(S.role!=='dirigeant') return;
