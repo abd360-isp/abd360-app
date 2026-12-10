@@ -222,14 +222,14 @@ route('#/planning-pdf', async (id) => {
   '<style>.pdf-a4{background:#fff;color:#1a1a1a;border-radius:10px;max-width:190mm;margin:0 auto;padding:14mm 13mm;font-size:13px;line-height:1.45}'+
   '.pdf-a4 table{width:100%;border-collapse:collapse;margin-top:6mm}.pdf-a4 th{background:#1F4E79;color:#fff;text-align:left;padding:7px 10px;font-size:12px}'+
   '.pdf-a4 td{padding:6px 10px;border-bottom:1px solid #e3e3e3;font-size:12.5px}.pdf-a4 tr:nth-child(even) td{background:#f6f8fb}'+
-  '@media print{body{background:#fff !important}.noprint,.bottombar{display:none !important}'+
-  '.pdf-a4{border-radius:0;max-width:none;margin:0;padding:5mm 8mm;font-size:10.5px;line-height:1.3}'+
+  '@media print{body{background:#fff !important}#app{max-width:none !important;margin:0 !important;padding:0 !important}.noprint,.bottombar{display:none !important}'+
+  '.pdf-a4{border-radius:0;max-width:none;margin:0;padding:4mm 8mm;font-size:10.5px;line-height:1.22}'+
   '.pdf-a4 p{margin-top:1.5mm !important;margin-bottom:1.5mm !important}'+
   '.pdf-a4 table{margin-top:2.5mm !important}.pdf-a4 th{padding:4px 8px !important;font-size:10px !important}'+
   '.pdf-a4 td{padding:2.5px 8px !important;font-size:10.5px !important}.pdf-a4 tr{break-inside:avoid}'+
   '.pdf-a4 img{width:15mm !important;height:15mm !important}'+
   '.pdf-a4>div{gap:8px !important;padding-bottom:6px !important;border-bottom-width:2px !important}'+
-  '.pdf-totaux{margin-top:3mm !important;gap:3mm !important}.pdf-totaux p{font-size:14px !important}.pdf-totaux>div{padding:4px 10px !important;min-width:20mm !important}}</style>'+
+  '.pdf-totaux{margin-top:2.5mm !important;gap:3mm !important}.pdf-totaux p{font-size:13px !important}.pdf-totaux>div{padding:3px 10px !important;min-width:20mm !important}}</style>'+
   '<div class="band noprint">ABD 360 Management</div>'+
   '<div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">'+
     '<button class="btn2" style="width:auto" onclick="pdfMois(-1)">‹ Mois précédent</button>'+
