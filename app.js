@@ -36,8 +36,11 @@ async function loadContext(){
     const { data: soc } = await sb.from('societes').select('*').eq('id', membre.societe_id).maybeSingle();
     S.societe = soc;
     if(soc?.logo_path && soc.logo_path.startsWith(soc.id+'/Societe/Logo/')){
-      const {data:logo}=await sb.storage.from('coffre').download(soc.logo_path);
-      if(logo) S.logoUrl=URL.createObjectURL(logo);
+      sb.storage.from('coffre').download(soc.logo_path).then(({data:logo})=>{
+        if(!logo) return;
+        S.logoUrl=URL.createObjectURL(logo);
+        document.querySelectorAll('.soc-logo').forEach(img=>{ img.src=S.logoUrl; });
+      }).catch(()=>{});
     }
     const { data: ag } = await sb.from('agents').select('*').eq('membre_id', membre.id).maybeSingle();
     S.agent = ag;
