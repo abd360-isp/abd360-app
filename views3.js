@@ -45,7 +45,8 @@ route('#/agent', async (id) => {
     const stat = (v,l)=>'<div style="flex:1;min-width:64px;text-align:center"><p style="font-size:20px;font-weight:700;color:#f3dca0;margin:0">'+v+'</p><p class="small mut" style="margin:2px 0 0">'+l+'</p></div>';
     html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Activité · '+moisNom+'</p>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap">'+stat(stt.h,'heures')+stat(stt.j,'jours')+stat(stt.hn,'dont nuit (h)')+stat(stt.hd,'dimanche (h)')+'</div>'+
-      '<p class="small mut" style="margin-top:8px">Calculé depuis le planning (missions affectées). Nuit : 21 h – 6 h.</p></div>';
+      '<p class="small mut" style="margin-top:8px">Calculé depuis le planning (missions affectées). Nuit : 21 h – 6 h.</p>'+
+      '<button class="btn" style="margin-top:10px" onclick="location.hash=\'#/planning-pdf/'+a.id+'\'">Planning du mois à imprimer (PDF)</button></div>';
   }
   if(bl.length) html += '<div class="blockcard"><p style="font-size:13px;font-weight:700;color:#ff9d8a">⛔ Planification bloquée</p><p class="small" style="color:#e8b7ac;margin-top:2px">'+esc(bl.join(' · '))+'</p></div>';
   html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Documents &amp; habilitations</p><table class="t">'+
@@ -180,3 +181,67 @@ async function agentPlanning(){
     '<button class="btn" onclick="location.hash=\'#/pointage\'">Pointer mon service</button>'+
     bottombar('#/planning');
 }
+
+/* --- planning mensuel PDF par agent (montrable aux clients) --- */
+route('#/planning-pdf', async (id) => {
+  if(S.role!=='dirigeant' && S.role!=='superadmin'){ location.hash='#/'; return; }
+  const { data: a } = await sb.from('agents').select('*').eq('id', id).maybeSingle();
+  if(!a){ toast('Agent introuvable'); location.hash='#/agents'; return; }
+  const off = window._pdfOff || 0;
+  const now = new Date();
+  const ref = new Date(now.getFullYear(), now.getMonth()+off, 1);
+  const m0 = iso(ref), m1 = iso(new Date(ref.getFullYear(), ref.getMonth()+1, 0));
+  const { data: rows } = await sb.from('mission_agents')
+    .select('heure_debut, heure_fin, missions!inner(date, heure_debut, heure_fin, societe_id, sites(nom))')
+    .eq('agent_id', id).eq('missions.societe_id', S.societe.id)
+    .gte('missions.date', m0).lte('missions.date', m1);
+  const list = (rows||[]).map(r => ({ date:r.missions.date, site:r.missions.sites?r.missions.sites.nom:'—',
+    hd:r.heure_debut||r.missions.heure_debut, hf:r.heure_fin||r.missions.heure_fin }))
+    .sort((x,y)=> x.date<y.date ? -1 : 1);
+  const stt = statsMois(rows);
+  let logoUrl = S.logoUrl;
+  if(!logoUrl && S.societe.logo_path){ try{ const {data:b} = await sb.storage.from('coffre').download(S.societe.logo_path); if(b) logoUrl = URL.createObjectURL(b); }catch(e){} }
+  const moisNom = ref.toLocaleDateString('fr-FR',{month:'long', year:'numeric'});
+  const soc = S.societe;
+  const duree = (hd,hf) => {
+    if(!hd||!hf) return '—';
+    const p1=hd.split(':'), p2=hf.split(':');
+    let s1=(+p1[0])+(+p1[1])/60, e1=(+p2[0])+(+p2[1])/60; if(e1<=s1) e1+=24;
+    const d=Math.round((e1-s1)*10)/10;
+    return String(d).replace('.',',')+' h';
+  };
+  const trs = list.length ? list.map(r => {
+    const jour = new Date(r.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long', day:'2-digit', month:'2-digit'});
+    return '<tr><td style="text-transform:capitalize">'+jour+'</td><td>'+esc(r.site)+'</td><td style="text-align:center">'+fmtH(r.hd)+' → '+fmtH(r.hf)+'</td><td style="text-align:right">'+duree(r.hd,r.hf)+'</td></tr>';
+  }).join('') : '<tr><td colspan="4" style="text-align:center;color:#777;padding:14px">Aucune mission planifiée sur ce mois.</td></tr>';
+  const coord = [soc.adresse, soc.telephone, soc.email].filter(Boolean).map(esc).join(' · ');
+  const today = new Date().toLocaleDateString('fr-FR',{day:'2-digit', month:'long', year:'numeric'});
+  $app.innerHTML =
+  '<style>.pdf-a4{background:#fff;color:#1a1a1a;border-radius:10px;max-width:190mm;margin:0 auto;padding:14mm 13mm;font-size:13px;line-height:1.45}'+
+  '.pdf-a4 table{width:100%;border-collapse:collapse;margin-top:6mm}.pdf-a4 th{background:#1F4E79;color:#fff;text-align:left;padding:7px 10px;font-size:12px}'+
+  '.pdf-a4 td{padding:6px 10px;border-bottom:1px solid #e3e3e3;font-size:12.5px}.pdf-a4 tr:nth-child(even) td{background:#f6f8fb}'+
+  '@media print{body{background:#fff !important}.noprint{display:none !important}.pdf-a4{border-radius:0;max-width:none;margin:0;padding:8mm 6mm}}</style>'+
+  '<div class="band noprint">ABD 360 Management</div>'+
+  '<div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">'+
+    '<button class="btn2" style="width:auto" onclick="pdfMois(-1)">‹ Mois précédent</button>'+
+    '<button class="btn2" style="width:auto" onclick="pdfMois(1)">Mois suivant ›</button>'+
+    '<button class="btn" style="width:auto" onclick="window.print()">Imprimer / enregistrer en PDF</button>'+
+    '<button class="btn2" style="width:auto" onclick="location.hash=\'#/agent/'+a.id+'\'">Retour fiche</button></div>'+
+  '<div class="pdf-a4">'+
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:3px solid #1F4E79;padding-bottom:10px">'+
+      (logoUrl?'<img src="'+logoUrl+'" alt="" style="width:24mm;height:24mm;object-fit:contain">':'')+
+      '<div style="text-align:right"><p style="font-size:17px;font-weight:800;color:#1F4E79;margin:0">'+esc(soc.nom)+'</p>'+
+      (coord?'<p style="font-size:11px;color:#555;margin:3px 0 0">'+coord+'</p>':'')+
+      (soc.siret?'<p style="font-size:11px;color:#555;margin:2px 0 0">SIRET '+esc(soc.siret)+(soc.cnaps_autorisation?' · Autorisation CNAPS '+esc(soc.cnaps_autorisation):'')+'</p>':'')+
+      '</div></div>'+
+    '<p style="text-align:center;font-size:16px;font-weight:800;letter-spacing:1px;color:#1F4E79;margin:9mm 0 1mm">PLANNING MENSUEL</p>'+
+    '<p style="text-align:center;font-size:13px;margin:0 0 4mm"><b>'+esc(dispAgent(a))+'</b> · <span style="text-transform:capitalize">'+moisNom+'</span></p>'+
+    '<table><thead><tr><th style="width:32%">Date</th><th>Site</th><th style="text-align:center;width:20%">Horaires</th><th style="text-align:right;width:12%">Durée</th></tr></thead><tbody>'+trs+'</tbody></table>'+
+    '<div style="display:flex;gap:6mm;justify-content:center;margin-top:7mm">'+
+      [['Heures totales',stt.h],['Jours travaillés',stt.j],['Dont nuit (h)',stt.hn],['Dont dimanche (h)',stt.hd]].map(x=>
+      '<div style="text-align:center;border:1.5px solid #1F4E79;border-radius:8px;padding:8px 14px;min-width:26mm"><p style="font-size:17px;font-weight:800;color:#1F4E79;margin:0">'+String(x[1]).replace('.',',')+'</p><p style="font-size:10.5px;color:#555;margin:2px 0 0">'+x[0]+'</p></div>').join('')+
+    '</div>'+
+    '<p style="font-size:10.5px;color:#777;margin-top:8mm;border-top:1px solid #ddd;padding-top:4px">Document établi le '+today+' · '+esc(soc.nom)+' · Planning indicatif, horaires susceptibles d\'adaptation.</p>'+
+  '</div>'+bottombar('#/agent/'+id);
+});
+window.pdfMois = d => { window._pdfOff = (window._pdfOff||0)+d; render(); };
