@@ -460,7 +460,3 @@ route('#/pti-ack', async (tok) => {
     document.getElementById('ack-res').textContent = msg;
   };
 });
-    msg = r.error ? 'Lien invalide ou expiré.' : ((r.data && r.data.deja) ? 'Prise en charge déjà enregistrée ('+r.data.deja+').' : 'Prise en charge enregistrée. Merci.');
-  }catch(e){ msg = 'Service d’accusé indisponible pour le moment.'; }
-  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('PTI · accusé','alerte travailleur isolé')+'<div class="card"><p style="margin:0">'+esc(msg)+'</p></div>';
-});
