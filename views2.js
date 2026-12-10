@@ -2,12 +2,14 @@
 
 let pl = { mode:'semaine', ref:new Date(), mission:null };
 function monday(d){ const x=new Date(d); const day=(x.getDay()+6)%7; x.setDate(x.getDate()-day); return x; }
-function iso(d){ return d.toISOString().slice(0,10); }
+function iso(d){ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); }
+function siteColor(c){return /^#[0-9a-f]{6}$/i.test(c||'') ? c : '';}
+function colorDot(c){const color=siteColor(c); return color ? '<span class="sitecolor" style="background:'+color+'" aria-hidden="true"></span>' : '';}
 const JOURS=['L','M','M','J','V','S','D'];
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 
 async function fetchPlanning(debut, fin){
-  const { data: missions } = await sb.from('missions').select('*, sites(nom), mission_agents(id, heure_debut, heure_fin, agents(id, prenom, nom, carte_pro_expiration, carte_pro_statut, sst_expiration, sst_statut))')
+  const { data: missions } = await sb.from('missions').select('*, sites(nom,couleur), mission_agents(id, heure_debut, heure_fin, agents(id, prenom, nom, carte_pro_expiration, carte_pro_statut, sst_expiration, sst_statut))')
     .eq('societe_id', S.societe.id).gte('date', debut).lte('date', fin).order('date');
   return missions || [];
 }
@@ -21,6 +23,7 @@ route('#/planning', async () => {
   html += '<span style="margin-left:auto;font-size:14px;color:#8ea0bd;align-self:center"><span onclick="plMove(-1)" style="cursor:pointer;padding:6px 10px">‹</span><span onclick="plMove(1)" style="cursor:pointer;padding:6px 10px">›</span></span></div>';
   if(pl.mode==='semaine') html += await weekView(ref); else html += await monthView(ref);
   html += '<button class="btn2" onclick="location.hash=\'#/mission/new\'">+ Nouvelle mission</button>';
+  if(S.role==='dirigeant'){ html += '<a class="btn2" style="text-decoration:none" href="#/param-sites">Couleurs des sites</a>'; html += '<a class="btn2" style="text-decoration:none" href="#/coffre/Sekur/Plannings">Archives des plannings Sekur</a>'; }
   html += bottombar('#/planning');
   $app.innerHTML = html;
 });
@@ -35,14 +38,14 @@ async function weekView(ref){
   let t = '<div class="card" style="padding:10px 12px;overflow-x:auto"><table style="font-size:11px;border-collapse:collapse;min-width:100%">';
   t += '<tr style="color:#8ea0bd"><td style="padding:5px 2px;width:30%">Site</td>' + days.map((d,i)=>'<td style="text-align:center">'+JOURS[i]+d.getDate()+'</td>').join('') + '</tr>';
   (sites||[]).forEach(site => {
-    t += '<tr><td style="padding:5px 2px;font-weight:600;font-size:11px">'+esc(site.nom)+'</td>';
+    t += '<tr><td style="padding:5px 2px;font-weight:600;font-size:11px">'+colorDot(site.couleur)+esc(site.nom)+'</td>';
     days.forEach(d => {
       const ms = missions.filter(m => m.site_id===site.id && m.date===iso(d));
       if(!ms.length){ t += '<td></td>'; return; }
       const m = ms[0];
       const ags = m.mission_agents || [];
       if(!ags.length){ t += '<td><span class="chip free" onclick="location.hash=\'#/mission/'+m.id+'\'">libre</span></td>'; return; }
-      const first = ags[0].agents;
+      const first = ags[0].agents || {};
       let cell = '<span style="position:relative;display:inline-block;width:34px;height:24px" onclick="location.hash=\'#/mission/'+m.id+'\'">';
       cell += '<span style="position:absolute;left:0" class="chip">'+initials(first.prenom, first.nom)+'</span>';
       if(ags.length>1) cell += '<span style="position:absolute;left:10px" class="chip more">+'+(ags.length-1)+'</span>';
@@ -60,7 +63,7 @@ async function monthView(ref){
   const first=new Date(y,mo,1), last=new Date(y,mo+1,0);
   const missions = await fetchPlanning(iso(first), iso(last));
   const byDate = {};
-  missions.forEach(m => { const full=(m.mission_agents||[]).length>0; (byDate[m.date]=byDate[m.date]||[]).push(full); });
+  missions.forEach(m => { const full=(m.mission_agents||[]).length>0; (byDate[m.date]=byDate[m.date]||[]).push({full, color:siteColor(m.sites?.couleur)}); });
   let t='<div class="card" style="padding:10px 12px"><table style="width:100%;font-size:10px;border-collapse:collapse;text-align:center"><tr style="color:#8ea0bd">'+JOURS.map(j=>'<td>'+j+'</td>').join('')+'</tr><tr>';
   let offset=(first.getDay()+6)%7;
   for(let i=0;i<offset;i++) t+='<td></td>';
@@ -68,9 +71,10 @@ async function monthView(ref){
     const ds=iso(new Date(y,mo,d));
     const info=byDate[ds];
     let bg='#0d2142', fg='#8ea0bd', extra='';
-    if(info){ bg = info.every(x=>x) ? '#1f6b4c' : '#7a3030'; fg='#eef2f8'; }
+    if(info){ bg = info.every(x=>x.full) ? '#1f6b4c' : '#7a3030'; fg='#eef2f8'; }
     if(ds===today()) extra=';outline:2px solid #d8b46a';
-    t += '<td style="padding:3px 1px"><span class="calday" style="background:'+bg+';color:'+fg+extra+'">'+d+'</span></td>';
+    const colors=[...new Set((info||[]).map(x=>x.color).filter(Boolean))].slice(0,3);
+    t += '<td style="padding:3px 1px"><span class="calday" style="background:'+bg+';color:'+fg+extra+'">'+d+'</span>'+(colors.length?'<span class="month-dots">'+colors.map(colorDot).join('')+'</span>':'')+'</td>';
     if((offset+d)%7===0) t+='</tr><tr>';
   }
   t+='</tr></table><p class="small mut" style="margin-top:10px">■ vert : jours planifiés &nbsp; ■ rouge : mission sans agent &nbsp; ■ gris : aucune mission</p></div>';
@@ -159,4 +163,18 @@ route('#/agents', async () => {
     '<div class="card" style="padding:10px 12px"><table class="t">'+(rows||'<tr><td class="mut">Aucun agent</td></tr>')+'</table></div>'+
     '<button class="btn2" onclick="location.hash=\'#/agent-new\'">+ Ajouter un agent</button>'+
     bottombar('#/agents');
+});
+
+route('#/param-sites', async () => {
+  if(S.role!=='dirigeant') return;
+  const {data,error}=await sb.from('sites').select('id,nom,couleur').eq('societe_id',S.societe.id).order('nom');
+  $app.innerHTML=hdr('Couleurs des sites','Repérez chaque site dans le planning')+(error?'<p class="card">Impossible de charger les sites.</p>':!(data||[]).length?'<p class="card">Aucun site pour le moment.</p>':(data||[]).map((site,i)=>'<div class="card site-picker"><label for="site-color-'+i+'">'+colorDot(site.couleur)+esc(site.nom)+'</label><input type="color" id="site-color-'+i+'" value="'+(siteColor(site.couleur)||'#5FAAFF')+'"><button class="btn2" data-save-site="'+i+'">Enregistrer</button></div>').join(''))+bottombar('#/planning');
+  document.querySelectorAll('[data-save-site]').forEach(button=>button.onclick=async ()=>{
+    const i=Number(button.dataset.saveSite), site=data[i], couleur=document.getElementById('site-color-'+i).value;
+    if(button.disabled||!siteColor(couleur)) return;
+    button.disabled=true;
+    const {data:saved,error}=await sb.from('sites').update({couleur}).eq('id',site.id).eq('societe_id',S.societe.id).select('id').maybeSingle();
+    if(error||!saved){button.disabled=false;toast('Couleur non enregistrée.');return;}
+    toast('Couleur enregistrée');render();
+  });
 });

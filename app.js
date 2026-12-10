@@ -22,12 +22,19 @@ function spinner(txt){ $app.innerHTML='<div class="band">ABD 360 Management</div
 async function loadContext(){
   const { data:{ user } } = await sb.auth.getUser();
   S.user = user;
+  if(S.logoUrl){ URL.revokeObjectURL(S.logoUrl); S.logoUrl=null; }
+  S.membre = S.agent = S.societe = S.role = null;
   if(!user) return false;
   const { data: membre } = await sb.from('membres').select('*').eq('user_id', user.id).limit(1).maybeSingle();
-  S.membre = membre; S.role = membre ? membre.role : null;
+  if(!membre || membre.blocked){ await sb.auth.signOut(); S.user = null; return false; }
+  S.membre = membre; S.role = membre.role;
   if(membre && membre.societe_id){
     const { data: soc } = await sb.from('societes').select('*').eq('id', membre.societe_id).maybeSingle();
     S.societe = soc;
+    if(soc?.logo_path && soc.logo_path.startsWith(soc.id+'/Societe/Logo/')){
+      const {data:logo}=await sb.storage.from('coffre').download(soc.logo_path);
+      if(logo) S.logoUrl=URL.createObjectURL(logo);
+    }
     const { data: ag } = await sb.from('agents').select('*').eq('membre_id', membre.id).maybeSingle();
     S.agent = ag;
   }
@@ -38,18 +45,36 @@ async function loadContext(){
   return true;
 }
 
+const navItems = [
+  ['#/','icon.png','Accueil'], ['#/planning','ic-rdv.png','Planning'],
+  ['#/courante','ic-main.png','Courante'], ['#/agents','ic-agents.png','Agents'],
+  ['#/contrats','ic-contrats.png','Contrats'], ['#/coffre','ic-docs.png','Coffre'],
+  ['#/formation','ic-formation.png','Formation'], ['#/veille','ic-veille.png','Veille'],
+];
+function apNav(){
+  if(S.role==='agent') return navItems.filter(([h])=>!['#/agents','#/formation'].includes(h));
+  if(S.role==='superadmin') return [navItems[0],['#/admin','ic-equip.png','Administration'],navItems[7]];
+  return navItems;
+}
 function bottombar(on){
-  const items = [
-    ['#/','icon.png','Accueil'],
-    ['#/planning','ic-rdv.png','Planning'],
-    ['#/courante','ic-main.png','Courante'],
-    ['#/agents','ic-agents.png','Agents'],
-  ];
-  return '<div class="bottombar">' + items.map(([h,i,l]) =>
-    '<div class="bb'+(on===h?' on':'')+'" onclick="location.hash=\''+h+'\'"><img class="icimg" src="'+i+'">'+l+'</div>').join('') + '</div>';
+  const shortcuts=S.role==='agent'?['#/','#/planning','#/courante','#/coffre']:S.role==='superadmin'?['#/','#/admin','#/veille']:['#/','#/planning','#/courante','#/agents'];
+  return '<nav class="bottombar" aria-label="Raccourcis">'+apNav().filter(([h])=>shortcuts.includes(h)).map(([h,i,l])=>
+    '<a href="'+h+'" class="bb'+(on===h?' on':'')+'"'+(on===h?' aria-current="page"':'')+'><img class="icimg" alt="" src="'+i+'">'+l+'</a>').join('')+'</nav>';
 }
 function hdr(titre, sous){
-  return '<div class="hdr"><img src="icon.png" style="width:38px;height:38px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.4)"><div><h1>'+esc(titre)+'</h1><p>'+esc(sous||'')+'</p></div></div>';
+  const menu=S.user?'<button type="button" class="menu-btn" aria-label="Ouvrir le menu" onclick="openAppMenu()"><span aria-hidden="true">☰</span> Menu</button>':'';
+  return '<div class="hdr"><img src="icon.png" alt="ABD 360" class="app-logo">'+(S.logoUrl?'<img src="'+esc(S.logoUrl)+'" class="soc-logo" alt="'+esc(S.societe?.nom)+'">':'')+'<div class="hdr-text"><h1>'+esc(titre)+'</h1><p>'+esc(sous||'')+'</p></div>'+menu+'</div>';
+}
+function openAppMenu(){
+  if(!S.user || document.getElementById('app-menu')) return;
+  const dialog=document.createElement('dialog');dialog.id='app-menu';dialog.className='app-menu';
+  dialog.setAttribute('aria-labelledby','app-menu-title');
+  dialog.innerHTML='<div class="app-menu-heading"><h2 id="app-menu-title">ABD 360 Management</h2><button type="button" aria-label="Fermer le menu" data-close-menu autofocus>×</button></div><nav class="app-menu-grid" aria-label="Toutes les rubriques">'+apNav().map(([h,i,l])=>'<a class="tile home-link" href="'+h+'"><img src="'+i+'" alt=""><span>'+l+'</span></a>').join('')+'</nav>';
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>dialog.remove());
+  dialog.querySelector('[data-close-menu]').onclick=()=>dialog.close();
+  dialog.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>dialog.close()));
+  dialog.showModal();
 }
 function badgeDoc(dateExp, statut){
   if(!dateExp) return '<span class="badge b-info">non renseigné</span>';
@@ -81,7 +106,10 @@ function route(hash, fn){ routes[hash]=fn; }
 async function render(){
   const h = location.hash || '#/';
   if(!S.user && h!=='#/login' && !h.startsWith('#/reset')){ location.hash='#/login'; return; }
-  const [path, arg] = h.slice(2).split('/');
+  const [path, ...args] = h.slice(2).split('/');
+  const arg = args.length ? args.join('/') : undefined;
+  if(S.role==='agent' && ['admin','agents','agent-new','agent','module','formation','mission-edit','contrat-new','param-sites'].includes(path)){ location.hash='#/'; return; }
+  if(S.role==='superadmin' && !S.societe && !['','admin','veille','login','reset'].includes(path)){ location.hash='#/'; return; }
   const fn = routes['#/'+path] || routes['#/'];
   spinner();
   try{ await fn(arg); }catch(e){ console.error(e); $app.innerHTML = '<div class="band">ABD 360 Management</div><div class="spinner">Une erreur est survenue.<br><span class="small">'+esc(e.message||e)+'</span></div>'; }

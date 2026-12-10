@@ -77,6 +77,10 @@ async function recoveryView(){
 route('#/', async () => {
   const prenom = (S.membre && (S.membre.prenom || S.membre.nom)) || '';
   const dateStr = new Date().toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+  if(S.role==='superadmin'){
+    $app.innerHTML='<div class="band">ABD 360 Management · console admin</div>'+hdr('Administration ABD 360','Sociétés, accès et publications')+'<div class="grid2"><a class="tile home-link" href="#/admin"><img src="ic-equip.png" alt=""><p class="t1">Sociétés et accès</p></a><a class="tile home-link" href="#/veille"><img src="ic-veille.png" alt=""><p class="t1">Gérer la veille</p></a></div><button class="btn2" onclick="logout()">Se déconnecter</button>'+bottombar('#/');
+    return;
+  }
   let alertes = [], nbAgents = 0, vacEnCours = 0;
   if(S.societe){
     const { data: ags } = await sb.from('agents').select('*').eq('societe_id', S.societe.id);
@@ -101,10 +105,11 @@ route('#/', async () => {
   <div class="grid2">
     <div class="tile" onclick="location.hash='#/planning'"><img src="ic-rdv.png"><p class="t1">Planning</p><p class="t2">${alertes.length? alertes.length+' alerte(s)':'semaine et mois'}</p></div>
     <div class="tile" onclick="location.hash='#/courante'"><img src="ic-main.png"><p class="t1">Main courante</p><p class="t2">${vacEnCours? vacEnCours+' vacation(s) aujourd\'hui':'registre horodaté'}</p></div>
-    <div class="tile" onclick="location.hash='#/agents'"><img src="ic-agents.png"><p class="t1">Agents</p><p class="t2">${nbAgents? nbAgents+' agents':'fiches et documents'}</p></div>
+    ${isDir?'<a class="tile home-link" href="#/agents"><img src="ic-agents.png" alt=""><p class="t1">Agents</p><p class="t2">'+(nbAgents? nbAgents+' agents':'Fiches et documents')+'</p></a>':''}
     ${isDir?'<div class="tile" onclick="location.hash=\'#/coffre\'"><img src="ic-docs.png"><p class="t1">Coffre</p><p class="t2">documents rangés</p></div>':''}
+    ${S.role==='dirigeant'?'<a class="tile home-link" href="#/societe"><img src="ic-equip.png" alt=""><p class="t1">Profil société</p><p class="t2">Coordonnées et logo</p></a>':''}
     ${isDir?'<div class="tile" onclick="location.hash=\'#/alertes\'"><img src="ic-sec.png"><p class="t1">Alertes</p><p class="t2">expirations · planning</p></div>':''}
-    ${isDir?'<div class="tile" onclick="location.hash=\'#/formation\'"><img src="ic-equip.png"><p class="t1">Formation</p><p class="t2">rappel D2SP · 6 h</p></div>':''}
+    ${isDir?'<div class="tile" onclick="location.hash=\'#/formation\'"><img src="ic-equip.png"><p class="t1">Formation</p><p class="t2">parcours dirigeant</p></div>':''}
     ${S.role==='agent'?'<div class="tile" onclick="location.hash=\'#/pointage\'"><img src="ic-rdv.png"><p class="t1">Pointage</p><p class="t2">prise et fin de service</p></div>':''}
     ${S.role==='superadmin'?'<div class="tile" onclick="location.hash=\'#/admin\'"><img src="ic-equip.png"><p class="t1">Administration</p><p class="t2">sociétés · accès</p></div>':''}
   </div>

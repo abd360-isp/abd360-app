@@ -73,7 +73,7 @@ route('#/courante', async () => {
     const lbl = (MC_TYPES.find(t=>t[0]===e.type)||['','information'])[1];
     return '<div style="display:flex;gap:10px;padding:8px 0;border-top:1px solid #1d3460"><span style="color:#f3dca0;font-weight:700;font-size:14px;min-width:44px">'+
       d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</span><div><span class="badge b-info">'+esc(e.type)+'</span>'+
-      '<p class="big" style="margin-top:4px;font-size:15px">'+esc(e.commentaire||lbl)+'</p>'+
+      '<p class="big" style="margin-top:4px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere">'+esc(e.commentaire||lbl)+'</p>'+
       '<p class="small mut" style="margin-top:2px">'+esc(e.agents? e.agents.prenom+' '+e.agents.nom : (e.signataire||''))+(e.lat?' · GPS ✓':'')+' · '+d.toLocaleDateString('fr-FR')+'</p></div></div>';
   }).join('');
   $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Main courante','registre horodaté, non modifiable')+

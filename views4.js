@@ -2,33 +2,45 @@
 
 /* --- coffre documentaire (arborescence comme le Drive) --- */
 route('#/coffre', async (sub) => {
+  const personal=S.role==='agent';
+  if(personal&&!S.agent){$app.innerHTML=hdr('Mes documents','Votre dirigeant doit d’abord rattacher votre fiche agent.')+bottombar('#/coffre');return;}
   const parts = sub ? sub.split('/').map(decodeURIComponent) : [];
-  const prefix = S.societe.id + '/' + (parts.length ? parts.join('/')+'/' : '');
+  if(parts.some(p=>!p||p==='.'||p==='..'||p.includes('/')||p.includes('\\'))){location.hash='#/coffre';return;}
+  const scope=personal ? S.societe.id+'/MesDocuments/'+S.agent.id+'/' : S.societe.id+'/';
+  const prefix = scope + (parts.length ? parts.join('/')+'/' : '');
   const { data: objs } = await sb.storage.from('coffre').list(prefix, { limit: 200 });
   const folders = (objs||[]).filter(o => o.id === null);
   const files = (objs||[]).filter(o => o.id !== null);
-  const crumbs = ['<span style="cursor:pointer;color:#f3dca0" onclick="location.hash=\'#/coffre\'">Coffre</span>'];
-  parts.forEach((p,i)=>crumbs.push('<span style="cursor:pointer;color:#f3dca0" onclick="location.hash=\'#/coffre/'+parts.slice(0,i+1).map(encodeURIComponent).join('/')+'\'">'+esc(p)+'</span>'));
-  let html = '<div class="band">ABD 360 Management</div>'+hdr('Coffre','documents privés, rangés comme votre Drive')+
+  const coffreRoute = p => '#/coffre'+(p.length ? '/'+p.map(encodeURIComponent).join('/') : '');
+  const crumbs = ['<a style="color:#f3dca0" href="#/coffre">'+(personal?'Mes documents':'Coffre')+'</a>'];
+  parts.forEach((p,i)=>crumbs.push('<a style="color:#f3dca0" href="'+esc(coffreRoute(parts.slice(0,i+1)))+'">'+esc(p)+'</a>'));
+  let html = '<div class="band">ABD 360 Management</div>'+(personal?hdr('Mes documents','Pièces qui vous concernent et dépôts à votre dirigeant'):hdr('Coffre','documents privés de votre société'))+
     '<p class="small mut" style="margin:0 18px 8px">'+crumbs.join(' / ')+'</p>';
-  html += folders.map(f=>'<div class="fold" onclick="location.hash=\'#/coffre/'+(parts.concat([f.name])).map(encodeURIComponent).join('/')+'\'">📁 '+esc(f.name)+'</div>').join('');
-  for(const f of files){
-    const full = prefix + f.name;
-    const { data: url } = await sb.storage.from('coffre').createSignedUrl(full, 300);
-    html += '<div class="fold" onclick="window.open(\''+(url?url.signedUrl:'')+'\',\'_blank\')">📄 '+esc(f.name)+' <span class="small mut">'+(f.metadata&&f.metadata.size?Math.round(f.metadata.size/1024)+' Ko':'')+'</span></div>';
-  }
+  html += folders.map(f=>'<a class="fold coffre-link" href="'+esc(coffreRoute(parts.concat([f.name])))+'">📁 '+esc(f.name)+'</a>').join('');
+  html += files.map((f,i)=>'<button class="fold coffre-link" type="button" data-coffre-file="'+i+'">📄 '+esc(f.name)+' <span class="small mut">'+(f.metadata&&f.metadata.size?Math.round(f.metadata.size/1024)+' Ko':'')+'</span></button>').join('');
   if(!folders.length && !files.length) html += '<p class="mut small" style="margin:10px 18px">Dossier vide</p>';
   html += '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Ajouter un document ici</p>'+
-    '<input type="file" id="cf-file" class="input" style="padding:10px">'+
+    '<input type="file" id="cf-file" class="input" '+(personal?'accept="application/pdf,image/png,image/jpeg,image/webp"':'')+' style="padding:10px">'+
     '<button class="btn" id="cf-up" style="margin:8px 0 0;width:100%">Envoyer dans le coffre</button></div>';
-  html += bottombar('#/');
+  html += bottombar('#/coffre');
   $app.innerHTML = html;
+  document.querySelectorAll('[data-coffre-file]').forEach(button => button.onclick = async () => {
+    const f=files[Number(button.dataset.coffreFile)];
+    if(!f||button.disabled) return;
+    button.disabled=true;
+    const {data,error}=await sb.storage.from('coffre').download(prefix+f.name);
+    button.disabled=false;
+    if(error||!data){toast('Accès au document impossible.');return;}
+    const a=document.createElement('a');a.download=f.name;a.href=URL.createObjectURL(data);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  });
   document.getElementById('cf-up').onclick = async () => {
     const f = document.getElementById('cf-file').files[0];
     if(!f){ toast('Choisissez un fichier'); return; }
-    const { error } = await sb.storage.from('coffre').upload(prefix + f.name, f);
-    if(error){ toast('Erreur : '+error.message); return; }
-    await logJournal('document_coffre', { path: prefix + f.name });
+    if(personal && (f.size>20*1024*1024 || !['application/pdf','image/png','image/jpeg','image/webp'].includes(f.type))){toast('Fichier PDF ou image, jusqu’à 20 Mo.');return;}
+    const key=personal ? scope+'Depots/'+crypto.randomUUID()+'-'+f.name.replace(/[^A-Za-z0-9_.-]/g,'_').slice(-100) : prefix+f.name;
+    const {error}=await sb.storage.from('coffre').upload(key,f);
+    if(error){toast('Le document n’a pas été déposé.');return;}
+    await logJournal('document_coffre', { path:key });
     toast('Document rangé'); render();
   };
 });
@@ -62,12 +74,12 @@ route('#/formation', async () => {
     const b = !p ? '<span class="badge b-info">à faire</span>' : p.statut==='valide' ? '<span class="badge b-ok">QCM '+p.qcm_score+'/'+p.qcm_total+'</span>' : '<span class="badge b-warn">en cours</span>';
     return '<tr class="rowlink" onclick="location.hash=\'#/module/'+m.id+'\'"><td>'+m.ordre+'. '+esc(m.titre)+'</td><td class="mut small">'+Math.round(m.duree_minutes)+' min</td><td style="text-align:right">'+b+'</td></tr>';
   }).join('');
-  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Formation dirigeant','Rappel D2SP · obligatoire · minimum 6 h')+
+  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Formation dirigeant','Parcours ABD 360 · contenu en cours de validation')+
     '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><p class="small mut" style="text-transform:uppercase;letter-spacing:.8px">Progression</p><p style="font-size:13px;color:#f3dca0;font-weight:700">'+Math.floor(doneMin/60)+' h '+String(doneMin%60).padStart(2,'0')+' / 6 h</p></div>'+
     '<div class="bar"><div style="width:'+pct+'%"></div></div></div>'+
     '<div class="card" style="padding:10px 12px"><table class="t">'+(rows||'<tr><td class="mut">Modules en préparation</td></tr>')+'</table></div>'+
-    (pct>=100?'<div class="card" style="text-align:center"><p style="color:#5fd39a;font-weight:700">✓ 6 heures validées</p><p class="small mut" style="margin-top:4px">Attestation horodatée rangée dans le coffre</p></div>':'')+
-    bottombar('#/');
+    (pct>=100?'<div class="card" style="text-align:center"><p style="color:#5fd39a;font-weight:700">✓ 6 heures validées</p><p class="small mut" style="margin-top:4px">Attestation non disponible dans cette version</p></div>':'')+
+    bottombar('#/formation');
 });
 
 route('#/module', async (id) => {
@@ -131,17 +143,19 @@ route('#/admin', async () => {
 window.socNew = async () => {
   const nom = prompt('Nom de la nouvelle société :'); if(!nom) return;
   const siret = prompt('SIRET (optionnel) :') || null;
-  await sb.from('societes').insert({ nom, siret });
+  const {error}=await sb.from('societes').insert({ nom, siret });
+  if(error){ toast('La société n’a pas été créée.'); return; }
   await logJournal('societe_creee', { nom });
-  toast('Société créée · invitez son dirigeant par email'); render();
+  toast('Société créée. Aucun accès envoyé.'); render();
 };
 
 /* --- demarrage --- */
 (async () => {
-  sb.auth.onAuthStateChange(async (ev) => {
-    if(ev==='PASSWORD_RECOVERY'){ recoveryView(); }
+  const isInvite = new URLSearchParams(location.hash.slice(1)).get('type') === 'invite';
+  sb.auth.onAuthStateChange((ev, session) => {
+    if(ev==='PASSWORD_RECOVERY' || (isInvite && session && (ev==='SIGNED_IN'||ev==='INITIAL_SESSION'))) recoveryView();
   });
-  if(location.hash.includes('type=recovery') || location.hash.includes('type=invite')){ return; /* onAuthStateChange gere */ }
+  if(location.hash.includes('type=recovery') || isInvite){ return; }
   spinner();
   const ok = await loadContext();
   if(!ok){ location.hash='#/login'; }
