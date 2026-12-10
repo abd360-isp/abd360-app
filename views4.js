@@ -421,12 +421,12 @@ route('#/pti-test', async () => {
   const lbl = s => ({'prepare':'préparé, pas encore transmis','envoye':'SMS transmis au fournisseur','remis':'SMS remis sur le téléphone','pris_en_charge':'Prise en charge accusée','simule':'envoi simulé (fournisseur non connecté)'}[s]||s);
   let html = '<div class="band">ABD 360 Management</div>'+hdr('Test PTI','alerte travailleur isolé · MODE TEST')+
     '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Circuit validé (10/12 16h34)</p>'+
-    '<p class="small" style="margin:0">SOS de l’agent → <strong>deux SMS en même temps</strong> : au référent du site et au dirigeant, sans attendre de réponse. Sans prise en charge sous 3 min, SMS au numéro de secours.</p></div>'+
+    '<p class="small" style="margin:0">SOS de l’agent → <strong>deux SMS en même temps</strong> : au référent du site et au dirigeant, en même temps, sans attendre de réponse. Aucun troisième envoi.</p></div>'+
     '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Trois états distincts</p>'+
     '<p class="small" style="margin:0">1 ✉️ <strong>Envoi</strong> : notre serveur transmet au fournisseur SMS.<br>2 📨 <strong>Remise</strong> : le SMS arrive réellement sur le téléphone.<br>3 ✅ <strong>Prise en charge</strong> : le receveur accuse via le lien du SMS.<br><span class="mut">Un envoi simulé n’est ni une remise ni une prise en charge.</span></p></div>'+
     '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Destinataires du test</p>'+
-    '<p class="small" style="margin:0">Référent site <em>et</em> dirigeant pointent tous deux vers <strong>'+TEST_NUM+'</strong> en mode test. Aucun référent réel, aucune donnée d’agent, aucune position GPS.</p>'+
-    '<p class="small mut" style="margin:8px 0 0">Message : « TEST ABD360 PTI · Agent Démo signale une urgence sur Site Démo à [heure]. Accusé : [lien]. Aucune action requise. »</p>'+
+    '<p class="small" style="margin:0">Référent site <em>et</em> dirigeant pointent tous deux vers <strong>06 •• •• •• 40</strong> (numéro masqué) en mode test. Aucun référent réel, aucune donnée d’agent, aucune position GPS.</p>'+
+    '<p class="small mut" style="margin:8px 0 0">Message : « TEST ABD360 PTI · Ceci est un essai : confirmez la réception via ce lien [lien] ou répondez sur WhatsApp. Merci. »</p>'+
     '<button class="btn" id="pti-go" style="margin-top:10px">Lancer le test SOS</button></div>'+
     (al||[]).map(a=>'<div class="card"><p class="small" style="margin:0">'+new Date(a.cree_le).toLocaleString('fr-FR')+' <span class="badge '+badge(a.statut)+'">'+lbl(a.statut)+'</span>'+(a.test?' <span class="badge b-warn">TEST</span>':'')+'</p>'+
       '<p class="small mut" style="margin:4px 0 0">envoyé : '+(a.envoye_le?new Date(a.envoye_le).toLocaleTimeString('fr-FR'):'—')+' · remis : '+(a.remis_le?new Date(a.remis_le).toLocaleTimeString('fr-FR'):'—')+' · pris en charge : '+(a.pris_en_charge_le?new Date(a.pris_en_charge_le).toLocaleTimeString('fr-FR'):'—')+'</p></div>').join('')+
@@ -434,7 +434,7 @@ route('#/pti-test', async () => {
   $app.innerHTML = html;
   document.getElementById('pti-go').onclick = async (ev) => {
     ev.target.disabled = true;
-    const msg = 'TEST ABD360 PTI · Agent Démo signale une urgence sur Site Démo à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'. Aucune action requise.';
+    const msg = 'TEST ABD360 PTI · Ceci est un essai : confirmez la réception via ce lien';
     const { data: row, error } = await sb.from('pti_alertes').insert({ societe_id:S.societe.id, test:true, statut:'prepare', dest:TEST_NUM, message:msg }).select().single();
     if(error){ toast('Préparation impossible.'); ev.target.disabled=false; return; }
     try{
@@ -446,10 +446,20 @@ route('#/pti-test', async () => {
 });
 
 /* --- accusé de prise en charge PTI (lien SMS, sans session) --- */
-route('#/pti-ack', async (id) => {
-  let msg = 'Enregistrement…';
-  try{
-    const r = await sb.functions.invoke('pti-ack', { body: { alerte_id: id } });
+route('#/pti-ack', async (tok) => {
+  $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('Essai PTI · accusé de réception','alerte travailleur isolé · MODE TEST')+
+    '<div class="card"><p class="small" style="margin:0">Si vous avez reçu le SMS de test, confirmez sa réception. <span class="mut">Le simple chargement de cette page n’enregistre rien.</span></p>'+
+    '<button class="btn" id="ack-go" style="margin-top:10px">✅ Je confirme avoir reçu ce SMS de test</button>'+
+    '<p class="small" id="ack-res" style="margin:10px 0 0"></p></div>';
+  document.getElementById('ack-go').onclick = async (ev) => {
+    ev.target.disabled = true; let msg;
+    try{
+      const r = await sb.functions.invoke('pti-ack', { body: { token: tok } });
+      msg = r.error ? 'Lien invalide ou expiré.' : ((r.data && r.data.deja) ? 'Réception déjà confirmée ('+r.data.deja+').' : 'Réception confirmée. Merci !');
+    }catch(e){ msg = 'Service d’accusé non connecté pour le moment.'; }
+    document.getElementById('ack-res').textContent = msg;
+  };
+});
     msg = r.error ? 'Lien invalide ou expiré.' : ((r.data && r.data.deja) ? 'Prise en charge déjà enregistrée ('+r.data.deja+').' : 'Prise en charge enregistrée. Merci.');
   }catch(e){ msg = 'Service d’accusé indisponible pour le moment.'; }
   $app.innerHTML = '<div class="band">ABD 360 Management</div>'+hdr('PTI · accusé','alerte travailleur isolé')+'<div class="card"><p style="margin:0">'+esc(msg)+'</p></div>';

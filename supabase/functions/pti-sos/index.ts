@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
     const { data: al } = await admin.from('pti_alertes').select('*').eq('id', alerte_id).single();
     if (!al || !al.test) return new Response(JSON.stringify({ error: 'alerte test introuvable' }), { status: 404 });
 
-    const ackUrl = 'https://abd360.fr/#/pti-ack/' + al.id;
+    const ackUrl = 'https://abd360.fr/#/pti-ack/' + (al.token || al.id);
     const body = JSON.stringify({
       sender: 'ABD360',
       message: al.message + ' Accuse: ' + ackUrl,
