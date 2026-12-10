@@ -224,7 +224,7 @@ route('#/planning-pdf', async (id) => {
   '<style>.pdf-a4{background:#fff;color:#1a1a1a;border-radius:10px;max-width:190mm;margin:0 auto;padding:14mm 13mm;font-size:13px;line-height:1.45}'+
   '.pdf-a4 table{width:100%;border-collapse:collapse;margin-top:6mm}.pdf-a4 th{background:#1F4E79;color:#fff;text-align:left;padding:7px 10px;font-size:12px}'+
   '.pdf-a4 td{padding:6px 10px;border-bottom:1px solid #e3e3e3;font-size:12.5px}.pdf-a4 tr:nth-child(even) td{background:#f6f8fb}'+
-  '@media print{body{background:#fff !important}#app{max-width:none !important;margin:0 !important;padding:0 !important}.noprint,.bottombar{display:none !important}'+
+  '@page{size:A4;margin:10mm}@media print{body{background:#fff !important}#app{max-width:none !important;margin:0 !important;padding:0 !important}.noprint,.bottombar{display:none !important}'+
   '.pdf-a4{border-radius:0;max-width:none;margin:0;padding:4mm 8mm;font-size:10.5px;line-height:1.22}'+
   '.pdf-a4 p{margin-top:1.5mm !important;margin-bottom:1.5mm !important}'+
   '.pdf-a4 table{margin-top:2.5mm !important}.pdf-a4 th{padding:4px 8px !important;font-size:10px !important}'+
@@ -250,7 +250,7 @@ route('#/planning-pdf', async (id) => {
     '<p style="text-align:center;font-size:13px;margin:0 0 4mm"><b>'+esc(dispAgent(a))+'</b> · <span style="text-transform:capitalize">'+moisNom+'</span></p>'+
     '<table><thead><tr><th style="width:32%">Date</th><th>Site</th><th style="text-align:center;width:20%">Horaires</th><th style="text-align:right;width:12%">Durée</th></tr></thead><tbody>'+trs+'</tbody></table>'+
     '<div class="pdf-totaux" style="display:flex;gap:6mm;justify-content:center;margin-top:7mm">'+
-      [['Heures totales',stt.h],['Jours travaillés',stt.j],['Dont nuit (h)',stt.hn],['Dont dimanche (h)',stt.hd]].map(x=>
+      [['Heures prévues',stt.h],['Jours planifiés',stt.j],['Dont nuit (h)',stt.hn],['Dont dimanche (h)',stt.hd]].map(x=>
       '<div style="text-align:center;border:1.5px solid #1F4E79;border-radius:8px;padding:8px 14px;min-width:26mm"><p style="font-size:17px;font-weight:800;color:#1F4E79;margin:0">'+String(x[1]).replace('.',',')+'</p><p style="font-size:10.5px;color:#555;margin:2px 0 0">'+x[0]+'</p></div>').join('')+
     '</div>'+
     '<p style="font-size:10.5px;color:#777;margin-top:8mm;border-top:1px solid #ddd;padding-top:4px">Document établi le '+today+' · '+esc(soc.nom)+' · Planning indicatif, horaires susceptibles d\'adaptation.</p>'+
