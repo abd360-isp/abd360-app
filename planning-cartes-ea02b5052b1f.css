@@ -1,0 +1,7 @@
+html:has(.plan-agent-list){background:#060f22}
+.plan-agent-list{list-style:none;margin:12px 14px;padding:0;display:grid;gap:8px}
+.plan-agent-card{min-width:0;background:#11213e;border:1px solid #30496a;border-radius:14px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px 10px;align-items:center;font-size:14px;line-height:1.45}
+.plan-agent-card b{color:#f2f5fc}.plan-agent-time{color:#f3dca0;font-weight:700;white-space:nowrap}
+.plan-agent-site{grid-column:1/-1;color:#c4d0e2;overflow-wrap:anywhere}
+.plan-agent-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:360px){.plan-agent-card{grid-template-columns:minmax(0,1fr);padding:12px}.plan-agent-time{white-space:normal}}
