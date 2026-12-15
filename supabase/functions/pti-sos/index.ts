@@ -3,7 +3,6 @@
 // Secrets requis (jamais dans le code) : OVH_APP_KEY, OVH_APP_SECRET, OVH_CONSUMER_KEY, OVH_SMS_SERVICE
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const TEST_DEST = '+33650384940';
 
 async function sha1(s: string): Promise<string> {
   const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s));
@@ -13,6 +12,8 @@ async function sha1(s: string): Promise<string> {
 Deno.serve(async (req) => {
   try {
     if (Deno.env.get('PTI_MODE') !== 'test') return new Response(JSON.stringify({ error: 'mode test uniquement' }), { status: 403 });
+    const destination = Deno.env.get('PTI_TEST_SMS_DESTINATION');
+    if (!destination || !/^\+[1-9]\d{7,14}$/.test(destination)) return new Response(JSON.stringify({ error: 'destination test non configurée' }), { status: 503 });
     const { alerte_id } = await req.json();
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: al } = await admin.from('pti_alertes').select('*').eq('id', alerte_id).single();
@@ -22,7 +23,7 @@ Deno.serve(async (req) => {
     const body = JSON.stringify({
       sender: 'ABD360',
       message: al.message + ' Accuse: ' + ackUrl,
-      receivers: [TEST_DEST],
+      receivers: [destination],
       noStopClause: true,
       priority: 'high',
       validityPeriod: 2880,
@@ -45,10 +46,11 @@ Deno.serve(async (req) => {
       body,
     });
     const out = await r.json();
-    if (!r.ok) return new Response(JSON.stringify({ error: 'ovh', detail: out }), { status: 502 });
-    await admin.from('pti_alertes').update({ statut: 'envoye', envoye_le: new Date().toISOString(), provider_ref: JSON.stringify(out.ids || out) }).eq('id', al.id);
-    return new Response(JSON.stringify({ ok: true, ids: out.ids }));
+    if (!r.ok) return new Response(JSON.stringify({ error: 'fournisseur indisponible' }), { status: 502 });
+    const ids = Array.isArray(out.ids) ? out.ids.filter((v: unknown) => typeof v === 'number' && Number.isSafeInteger(v)) : [];
+    await admin.from('pti_alertes').update({ statut: 'envoye', envoye_le: new Date().toISOString(), provider_ref: JSON.stringify(ids) }).eq('id', al.id);
+    return new Response(JSON.stringify({ ok: true, ids }));
   } catch (e) {
-    return new Response(JSON.stringify({ error: String(e) }), { status: 500 });
+    return new Response(JSON.stringify({ error: 'échec technique du test' }), { status: 500 });
   }
 });
