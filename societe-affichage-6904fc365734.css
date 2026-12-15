@@ -1,0 +1,12 @@
+/* Grand écran, Société (accueil dirigeant) et Contrats uniquement. */
+@media (min-width: 640px) {
+  #app:has(> .grid2 > a[href="#/societe"]):has(> .grid2 > a[href="#/agents"]) { max-width: 1100px; }
+  #app:has(> .grid2 > a[href="#/societe"]):has(> .grid2 > a[href="#/agents"]) > .bottombar { max-width: 1100px; }
+  #app:has(.cdd-pro-form) { max-width: 920px; }
+}
+@media (min-width: 760px) {
+  #app:has(> .grid2 > a[href="#/societe"]):has(> .grid2 > a[href="#/agents"]) > .grid2 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1080px) {
+  #app:has(> .grid2 > a[href="#/societe"]):has(> .grid2 > a[href="#/agents"]) > .grid2 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
