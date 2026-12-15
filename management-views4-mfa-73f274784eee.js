@@ -346,7 +346,6 @@ window.coffreVueReset = () => { window._coffreVue = null; render(); };
 /* --- test PTI (travailleur isole) : MODE TEST, destinataire reel = numero du dirigeant uniquement --- */
 route('#/pti-test', async () => {
   if(S.role!=='dirigeant' && S.role!=='superadmin'){ location.hash='#/'; return; }
-  const TEST_NUM = '06 50 38 49 40';
   const { data: al } = await sb.from('pti_alertes').select('*').eq('societe_id', S.societe.id).order('cree_le', {ascending:false}).limit(5);
   const badge = s => (s==='remis'||s==='pris_en_charge')?'b-ok':'b-warn';
   const lbl = s => ({'prepare':'préparé, pas encore transmis','envoye':'SMS transmis au fournisseur','remis':'SMS remis sur le téléphone','pris_en_charge':'Prise en charge accusée','simule':'envoi simulé (fournisseur non connecté)'}[s]||s);
@@ -356,7 +355,7 @@ route('#/pti-test', async () => {
     '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Trois états distincts</p>'+
     '<p class="small" style="margin:0">1 ✉️ <strong>Envoi</strong> : notre serveur transmet au fournisseur SMS.<br>2 📨 <strong>Remise</strong> : le SMS arrive réellement sur le téléphone.<br>3 ✅ <strong>Prise en charge</strong> : le receveur accuse via le lien du SMS.<br><span class="mut">Un envoi simulé n’est ni une remise ni une prise en charge.</span></p></div>'+
     '<div class="card"><p class="small mut" style="text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Destinataires du test</p>'+
-    '<p class="small" style="margin:0">Référent site <em>et</em> dirigeant pointent tous deux vers <strong>06 •• •• •• 40</strong> (numéro masqué) en mode test. Aucun référent réel, aucune donnée d’agent, aucune position GPS.</p>'+
+    '<p class="small" style="margin:0">Référent site <em>et</em> dirigeant pointent tous deux vers <strong>la destination de test configurée sur le serveur</strong> en mode test. Aucun référent réel, aucune donnée d’agent, aucune position GPS.</p>'+
     '<p class="small mut" style="margin:8px 0 0">Message : « TEST ABD360 PTI · Ceci est un essai : confirmez la réception via ce lien [lien] ou répondez sur WhatsApp. Merci. »</p>'+
     '<button class="btn" id="pti-go" style="margin-top:10px">Lancer le test SOS</button></div>'+
     (al||[]).map(a=>'<div class="card"><p class="small" style="margin:0">'+new Date(a.cree_le).toLocaleString('fr-FR')+' <span class="badge '+badge(a.statut)+'">'+lbl(a.statut)+'</span>'+(a.test?' <span class="badge b-warn">TEST</span>':'')+'</p>'+
@@ -366,7 +365,7 @@ route('#/pti-test', async () => {
   document.getElementById('pti-go').onclick = async (ev) => {
     ev.target.disabled = true;
     const msg = 'TEST ABD360 PTI · Ceci est un essai : confirmez la réception via ce lien';
-    const { data: row, error } = await sb.from('pti_alertes').insert({ societe_id:S.societe.id, test:true, statut:'prepare', dest:TEST_NUM, message:msg }).select().single();
+    const { data: row, error } = await sb.from('pti_alertes').insert({ societe_id:S.societe.id, test:true, statut:'prepare', message:msg }).select().single();
     if(error){ toast('Préparation impossible.'); ev.target.disabled=false; return; }
     try{
       const r = await sb.functions.invoke('pti-sos', { body: { alerte_id: row.id } });
