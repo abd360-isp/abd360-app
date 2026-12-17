@@ -18,3 +18,52 @@
   #app > .ro-sites { width:100%; min-width:0; box-sizing:border-box; }
   #app > .ro-sites .ro-grid { max-width:100%; overflow-x:auto; }
 }
+/* Adaptation à l'écran uniquement. L'impression du planning garde ses règles A4. */
+@media screen and (min-width:640px) {
+  #app:has(> .hdr-societe):not(:where(:has(> .ro-link, .cdd-pro-form))) { max-width:920px; }
+  #app:has(> .hdr-societe):not(:where(:has(> .ro-link, .cdd-pro-form))) > .bottombar { max-width:920px; }
+  #app:has(> .pdf-a4) { max-width:920px; }
+  #app:has(> .pdf-a4) > .bottombar { max-width:920px; }
+  #app:has(> .hdr-societe) :is(.fold, .t td) { overflow-wrap:anywhere; }
+  .app-menu { width:min(92vw,700px); }
+}
+@media screen and (min-width:760px) {
+  #app:has(> .hdr-societe) > .grid2:has(> a[href="#/planning"]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .plan-agent-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media screen and (min-width:1080px) {
+  #app:has(> .hdr-societe) > .grid2:has(> a[href="#/planning"]):has(> a[href="#/agents"]) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media screen and (max-width:635px) {
+  #app > .pdf-a4 { padding:clamp(13px,4vw,28px); overflow-wrap:anywhere; }
+  #app > .pdf-a4 :is(th,td) { padding:6px 4px; }
+  #app .pdf-totaux { display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important; }
+  #app .pdf-totaux > div { min-width:0!important; padding:6px!important; }
+}
+@media screen and (max-width:415px) {
+  #app:has(> .ro-link) > .seg { flex-wrap:wrap; gap:5px; }
+  #app:has(> .ro-link) > .seg span { padding:6px 8px; }
+  #app:has(> .ro-link) .calday { width:min(100%,34px); }
+}
+@media screen and (min-width:640px) {
+  #app:has(> .card > .btn[onclick*="#/planning-pdf/"]) { max-width:920px; }
+  #app:has(> .card > .btn[onclick*="#/planning-pdf/"]) > .bottombar { max-width:920px; }
+  #app:has(#rs-email) { max-width:520px; }
+}
+@media screen and (min-width:760px) {
+  #soc-edit { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense;column-gap:16px; }
+  #soc-edit > :is(label:nth-of-type(odd), input:nth-of-type(odd)) { grid-column:1; }
+  #soc-edit > :is(label:nth-of-type(even), input:nth-of-type(even)) { grid-column:2; }
+  #soc-edit > :is(label[for="soc-logo"], #soc-logo, p, button) { grid-column:1/-1; }
+}
+@media screen and (max-width:635px) and (pointer:coarse) {
+  #app :is(input.input,select.input,textarea.input) { font-size:16px; }
+}
+@media screen and (orientation:landscape) and (max-height:520px) and (pointer:coarse) {
+  #app > .bottombar { height:calc(60px + env(safe-area-inset-bottom,0px)); }
+  #app > .bottombar .bb { min-height:48px; }
+  #app > .bottombar .icimg { width:29px; height:29px; }
+}
+@media screen and (max-width:350px) {
+  #app > div:has(> div > #mf-hd) { flex-direction:column; }
+}
