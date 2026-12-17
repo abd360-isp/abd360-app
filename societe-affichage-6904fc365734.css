@@ -10,3 +10,11 @@
 @media (min-width: 1080px) {
   #app:has(> .grid2 > a[href="#/societe"]):has(> .grid2 > a[href="#/agents"]) > .grid2 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+/* Management : adapte le Planning et Devis/Factures aux fenêtres larges sans modifier le mobile. */
+@media (min-width: 640px) {
+  #app:has(> .doc-screen, > .ro-sites, > a.ro-link, > button.ro-link) { max-width:1120px; }
+  #app:has(> .doc-screen, > .ro-sites, > a.ro-link, > button.ro-link) > .bottombar { max-width:1120px; }
+  #app > .doc-screen { width:100%; max-width:940px; box-sizing:border-box; }
+  #app > .ro-sites { width:100%; min-width:0; box-sizing:border-box; }
+  #app > .ro-sites .ro-grid { max-width:100%; overflow-x:auto; }
+}
