@@ -5,7 +5,7 @@ self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
-  if(e.request.method!=='GET'||u.pathname.includes('/abd360-pdf/')) return;
+  if(e.request.method!=='GET'||u.pathname==='/invitation.html'||u.pathname.includes('/abd360-pdf/')) return;
   if(u.hostname.includes('supabase.co')) return; // API: toujours reseau
   if(u.origin!==location.origin) return;
   if(/\.(png|jpg|jpeg|webp|ico)$/.test(u.pathname)){
