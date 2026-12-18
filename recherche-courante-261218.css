@@ -1,0 +1,8 @@
+#mc-archives{display:block!important;min-width:0}
+#mc-archives .mc-filter-title{display:block;width:auto;font-size:1.1rem;margin:0 0 14px}
+#mc-archives .mc-filter-form,#mc-archives .mc-filter-actions{display:grid;min-width:0;gap:8px}
+#mc-archives .mc-filter-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:8px 0}
+#mc-archives .mc-filter-form label{min-width:0;display:block;margin:0;font-weight:600}
+#mc-archives .mc-filter-form label .input{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:5px 0 0;padding-inline:10px}
+#mc-archives .mc-filter-actions button{display:block;min-height:44px;padding-inline:6px;min-width:0;margin:0;overflow-wrap:break-word}
+@media(max-width:370px){#mc-archives .mc-filter-form .mc-filter-actions{grid-template-columns:minmax(0,1fr)}}
