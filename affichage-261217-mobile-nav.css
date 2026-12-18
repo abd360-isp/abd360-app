@@ -1,0 +1,37 @@
+/* Accès principal et rubriques secondaires : tailles tactiles, titres visibles, boîte défilable. */
+.app-menu-mobile{width:min(calc(100% - 16px),480px);max-height:calc(100dvh - 16px);box-sizing:border-box;overscroll-behavior:contain;scrollbar-gutter:stable}
+.app-menu-mobile .app-menu-heading{position:sticky;z-index:1;top:-13px;background:#0b1d3b;margin:-13px -13px 9px;padding:11px 13px 9px;border-bottom:1px solid #29416a;gap:8px}
+.app-menu-mobile .app-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.app-menu-mobile .app-menu-grid .tile{box-sizing:border-box;min-width:0;min-height:80px;gap:4px;padding:6px 3px;font-size:12px;line-height:1.16;text-align:center;overflow-wrap:anywhere}
+.app-menu-mobile .app-menu-grid .tile img{width:40px;height:40px;margin:0}
+.app-menu-mobile .tile[aria-current=page]{border:1px solid #ead093;background:#1b3457}
+.app-menu-mobile a:focus-visible,.app-menu-mobile summary:focus-visible{outline:2px solid #ead093;outline-offset:1px}
+.app-menu-more{margin-top:10px;border:1px solid #29416a;border-radius:12px;padding:0 7px 0;color:#f3dca0}
+.app-menu-more[open]{padding-bottom:7px}
+.app-menu-more summary{display:list-item;align-content:center;min-height:44px;padding:0 6px;font-size:14px;cursor:pointer}
+#app>.grid2>.tile{min-width:0;overflow-wrap:anywhere}
+#app>.grid2>a[data-prepaie]{order:1}
+#app>.grid2>a[data-terrain-tile]{order:2}
+#app>.grid2>a[href='#/alertes'],#app>.grid2>a[href='#/formation']{order:3}
+.abd-prepaie-shell{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;margin:0;padding:0 0 env(safe-area-inset-bottom)}
+.abd-prepaie-shell>iframe{width:100%;height:100%;min-width:0;min-height:0;border:0;display:block}
+.doc-screen>.hdr{margin:0 -12px 9px}
+@media screen and (max-width:520px){
+ .doc-screen .doc-links{flex-wrap:wrap}.doc-screen .doc-links>button{min-width:min(100%,125px);min-height:44px}
+ .doc-screen :is(.doc-row,.doc-hrow)>*{min-width:0;overflow-wrap:anywhere}
+ .doc-screen .doc-row{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1fr);gap:5px}
+}
+@media screen and (max-width:350px){.app-menu-mobile{padding:9px}.app-menu-mobile .app-menu-heading{top:-9px;margin:-9px -9px 8px;padding:8px 9px}.app-menu-mobile .app-menu-grid{gap:5px}.app-menu-mobile .app-menu-grid .tile{min-height:71px;font-size:11.5px}.app-menu-mobile .app-menu-grid .tile img{width:35px;height:35px}}
+.plx .plx-hero{position:relative;padding-right:88px}
+.plx .plx-hero .plx-menu-button{position:absolute;right:12px;top:12px}
+.plx .plx-menu-button{min-height:44px;white-space:nowrap;color:#f3dca0}
+.plx .plx-detail-nav{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#app > .seg{flex-wrap:wrap}
+#app > .seg span[onclick]{display:inline-flex;justify-content:center;align-items:center;min-height:44px;box-sizing:border-box}
+#app > .seg > span:has(>span[onclick]){display:inline-flex;padding:0;border:0;gap:4px;max-width:100%}
+#app > .seg > span > span[onclick]{min-width:44px}
+#app .evbtn[role=button]{min-height:44px;align-content:center}
+@media screen and (max-width:380px){#app > .seg > span[onclick]{padding-inline:13px}}
+.doc-screen .doc-choice>button{display:grid;justify-items:center;gap:7px}
+.doc-screen .doc-choice>button img{width:44px;height:44px;object-fit:contain}
+#app > .hdr:has(.menu-btn)>div:has(>h1){min-width:0;overflow-wrap:anywhere}

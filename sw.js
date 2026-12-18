@@ -13,5 +13,6 @@ self.addEventListener('fetch',e=>{
     return;
   }
   // code et pages : reseau d'abord, cache en secours (hors ligne)
-  e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r;}).catch(()=>caches.match(e.request)));
+  const request=e.request.mode==='navigate'?new Request(e.request,{cache:'no-cache'}):e.request;
+  e.respondWith(fetch(request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r;}).catch(()=>caches.match(e.request)));
 });
