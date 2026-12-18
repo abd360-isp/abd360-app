@@ -1,0 +1,12 @@
+@media screen {
+.plx .plx-site-marks{display:flex;justify-content:center;gap:3px;flex-wrap:wrap;width:100%;margin-top:2px;max-width:100%;min-width:0}
+.plx .plx-site-mark{position:relative;display:inline-flex;align-items:center;justify-content:center;padding:0 2px 0 6px;min-width:15px;min-height:16px;border-radius:4px;background:#0d1a2d;border:1px solid #6c819d;color:#f5f7ff;font-size:10px;font-weight:800;line-height:1;overflow:hidden}
+.plx .plx-site-mark:before{content:'';position:absolute;inset:0 auto 0 0;width:4px;background:var(--plx-site-color,transparent);border-right:1px solid #c6d4e4a0}
+.plx .plx-day:has(.plx-site-marks){height:auto;min-height:42px;padding:4px 1px;align-content:start}
+.plx .plx-site-legend{margin:12px 0 9px;padding:12px;background:#152741;border:1px solid #4a6080;border-radius:12px}
+.plx .plx-site-legend h2{margin:0 0 4px;font-size:16px;color:#f2d497}
+.plx .plx-site-legend p{margin:0 0 7px;color:var(--mut);font-size:12px}
+.plx .plx-site-legend-list{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:5px 12px;padding:0;margin:0}
+.plx .plx-site-legend-list li{margin:0;display:flex;align-items:center;gap:6px;font-size:13px;overflow-wrap:anywhere;min-width:0}
+.plx .plx-site-legend .plx-site-mark{flex:none;min-width:22px;min-height:18px;font-size:10px}
+}
