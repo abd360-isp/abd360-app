@@ -1,0 +1,35 @@
+/* Cadre de travail pleine fenêtre. Les formats A4 et les feuilles imprimées restent inchangés. */
+@media screen {
+ #app {
+  --abd-nav-h:78px;
+  width:100%!important;max-width:none!important;min-height:100dvh;
+  margin:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);
+ }
+ #app:has(.bottombar) { padding-bottom:calc(var(--abd-nav-h) + 18px + env(safe-area-inset-bottom,0px)) }
+ #app .bottombar {
+  left:0;right:0;transform:none;width:auto;max-width:none!important;
+  height:calc(var(--abd-nav-h) + env(safe-area-inset-bottom,0px));
+  padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+ }
+ #app:has(> .plx) { background:#101d35 }
+ #app > :is(.plx,.doc-screen) { width:100%;max-width:none;margin-inline:0 }
+ #app > .plx { padding-inline:clamp(9px,2vw,24px) }
+ #app > .abd-prepaie-shell { width:100%;max-width:none }
+ /* Le fond et le bandeau de connexion occupent la fenêtre, sans étirer les champs de mot de passe. */
+ #app > :is(div,section):has(> :is(#lg-email,#rs-email,#np1)) { width:calc(100% - 24px);max-width:510px;margin-inline:auto }
+ #app:has(#rs-email,#np1) > .hdr { width:100%;max-width:530px;margin-inline:auto }
+}
+@media screen and (max-width:355px) { #app { --abd-nav-h:103px } }
+@media screen and (orientation:landscape) and (max-height:520px) and (pointer:coarse) {
+ #app { --abd-nav-h:60px }
+ #app .bottombar .icimg { width:29px;height:29px }
+}
+@media screen and (orientation:landscape) and (max-height:520px) and (pointer:coarse) {
+ #app > .plx > .plx-hero { padding-block:11px;margin-bottom:8px }
+ #app > .plx > .plx-hero h1 { font-size:clamp(23px,3.3vw,32px);margin-bottom:4px }
+ #app > .plx > .plx-hero .plx-kicker { margin-bottom:4px }
+ #app > .plx > .plx-controls { padding:8px }
+ #app > .plx > .plx-filters { margin-block:6px }
+ #app > .plx > .plx-stats { margin-block:7px }
+}
