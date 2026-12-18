@@ -1,0 +1,31 @@
+@media screen {
+body:has(.abd-agent-home,#agent-connexion){background:#0c1525;color:#f3f5fb;color-scheme:dark}
+#app:has(> .abd-agent-home){max-width:1000px!important;margin-inline:auto;padding:0;min-height:100dvh;background:radial-gradient(85% 48% at 95% 0,#1a3251,transparent 80%),#0d182b}
+.abd-agent-home{color:#f3f5fb;padding:0 clamp(12px,3vw,22px) max(18px,env(safe-area-inset-bottom,0px));min-height:100dvh;text-align:left;font:15px system-ui,sans-serif}
+.abd-agent-home *{box-sizing:border-box}
+.abd-agent-top{display:flex;align-items:center;gap:10px;min-height:74px;padding:12px 0;border-bottom:1px solid #3d5170}
+.abd-agent-top strong{display:block;color:#f3f5fb;letter-spacing:.14em;font-size:19px}
+.abd-agent-top div span,.abd-agent-kicker{color:#e9c989;font-weight:750;font-size:10px;letter-spacing:.15em}
+.abd-agent-top button{margin-left:auto;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #647594;background:#192d49;color:#f2d69d;cursor:pointer}
+.abd-agent-top .brand-logos{margin:0;display:flex;align-items:center;flex:none;gap:4px}.abd-agent-top .brand-logos img:not([hidden]){width:36px;height:36px;object-fit:contain}.abd-agent-top .brand-logos img[hidden]{display:none}
+.abd-agent-hero,.abd-agent-next{margin-top:13px;padding:clamp(13px,2.4vw,22px);border-radius:16px;border:1px solid #90754d;background:radial-gradient(98% 175% at 95% 0,#283d58,transparent 66%),#142743;overflow-wrap:anywhere}
+.abd-agent-hero h1{color:#f3f5fb;margin:5px 0;font-size:clamp(30px,6vw,51px);line-height:1.06;letter-spacing:-.05em}
+.abd-agent-hero p{font-size:14px;color:#c5d4e8;margin:0}
+.abd-agent-next h2{font-size:12px;letter-spacing:.11em;text-transform:uppercase;color:#eccf97;margin:0 0 7px}
+.abd-agent-next p{margin:0 0 8px;color:#f0f4fb;font-size:14px}.abd-agent-next .abd-agent-next-time{color:#dcbf88;font-size:12px}
+.abd-agent-next a{display:inline-flex;align-items:center;min-height:44px;color:#f2d69d;text-decoration:underline;text-underline-offset:3px}
+.abd-agent-links h2{font-size:22px;margin:14px 0 8px;letter-spacing:-.02em}
+.abd-agent-links nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.abd-agent-links a{display:grid;align-items:center;gap:8px;grid-template-columns:34px minmax(0,1fr) 10px;min-height:78px;border:1px solid #425b7e;background:linear-gradient(145deg,#1b304e,#142642);color:#f3f5fb;text-decoration:none;padding:8px 9px;border-radius:12px;overflow-wrap:anywhere}
+.abd-agent-links a:hover{border-color:#bb9e63}
+.abd-agent-links a img{width:33px;height:33px;object-fit:contain}
+.abd-agent-links a small{color:#e9c989;font-size:10px;line-height:1.1}.abd-agent-links a strong{font-size:13px;line-height:1.15}.abd-agent-links a span span{font-size:11px;color:#b6c8df;line-height:1.18}.abd-agent-links a :is(small,strong,span span){display:block;margin-top:2px}.abd-agent-links a > span:last-child{font-size:20px;color:#efce8a}
+.abd-agent-home :is(a,button):focus-visible,#agent-connexion :is(a,button,input):focus-visible{outline:2px solid #ffe0a0;outline-offset:2px}
+.abd-agent-home footer{text-align:center;margin-top:9px}.abd-agent-home footer button{min-height:44px;border:0;color:#b4c6df;background:transparent;text-decoration:underline;cursor:pointer}
+#agent-connexion{width:min(calc(100% - 24px),475px);box-sizing:border-box;margin:clamp(16px,8vh,75px) auto;padding:clamp(16px,4vw,28px);border-radius:19px;border:1px solid #90754d;background:linear-gradient(145deg,#1c304a,#15243d);box-shadow:0 13px 28px #080e206e;color:#f3f5fb}
+#agent-connexion h1{color:#f3f5fb;font-size:clamp(23px,5vw,36px);letter-spacing:-.04em;margin:4px 0 11px}
+#agent-connexion p{color:#bed0e5;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#agent-connexion :is(input,button){box-sizing:border-box;width:100%;margin:8px 0 0;min-height:44px}
+#agent-connexion .btn{background:linear-gradient(135deg,#f2d7a1,#d9b577);color:#101d34}
+}
+@media screen and (max-width:390px){.abd-agent-links a{grid-template-columns:28px minmax(0,1fr) 8px;gap:6px;padding:8px 7px}.abd-agent-links a img{width:27px;height:27px}.abd-agent-links a strong{font-size:12px}}
