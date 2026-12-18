@@ -1,0 +1,68 @@
+@media screen {
+html:has(#app.abd-acc-active),body:has(#app.abd-acc-active){background:#0c1525;color:#f4f6fc}
+#app.abd-acc-active{min-height:100dvh;max-width:1000px;width:100%;box-sizing:border-box;padding:0 clamp(12px,3.06vw,22px) 20px;margin:0 auto;background:radial-gradient(ellipse at 85% 2%,#182942 0,transparent 47%),linear-gradient(180deg,#101d31,#0d1729 70%);color:#f4f6fc;font:15px system-ui,-apple-system,sans-serif}
+#app.abd-acc-active :is(.abd-acc-shell,.abd-acc-grid,.abd-acc-tail) *,#app.abd-acc-active :is(.abd-acc-shell,.abd-acc-grid,.abd-acc-tail){box-sizing:border-box}
+.abd-acc-shell .top{display:flex;align-items:center;gap:11px;padding:16px 0;border-bottom:1px solid #34445f;margin:0 0 16px;min-height:75px;background:transparent;position:static}
+#app .abd-acc-shell :is(.brandmark,.sq),#app .abd-acc-grid .sq,#app .abd-acc-tail .sq{display:grid;place-items:center;color:#efcd89;border-radius:10px;border:1px solid #816c49;background:linear-gradient(150deg,#24364d,#15263f);width:40px;height:40px;flex:none}
+.abd-acc-shell .brandmark svg,.abd-acc-grid .sq svg,.abd-acc-tail .sq svg{width:23px;height:23px}
+.abd-acc-shell .brand b{display:block;font-size:21px;line-height:1.05;letter-spacing:.13em;white-space:nowrap}
+.abd-acc-shell :is(.brand span,.eyebrow,.between span),.abd-acc-tail .next div span{color:#dfbf84;font-size:10px;letter-spacing:.155em;font-weight:750}
+.abd-acc-shell .brand span{color:#b6c5dc;font-size:9px}
+.abd-acc-shell .acc-head-spacer{margin-left:auto}
+#app .abd-acc-shell .menu{display:flex;align-items:center;gap:6px;padding:7px 9px;min-height:44px;border:1px solid #465d7b;border-radius:8px;color:#f5dda9;font:700 12px system-ui;background:#14243e;cursor:pointer}
+.abd-acc-shell .menu svg{width:16px;height:16px}
+#app .abd-acc-shell .hero{position:relative;overflow:hidden;isolation:isolate;padding:19px 20px 16px;border:1px solid #9a815a;border-radius:16px;background:linear-gradient(120deg,#233955,#182b46 62%,#17283e);box-shadow:0 10px 28px #080f1d65;margin:0;display:block;text-align:left}
+.abd-acc-shell .eyebrow{overflow-wrap:anywhere;text-transform:uppercase}
+.abd-acc-shell .eyebrow span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ebc580;margin-right:5px;vertical-align:1px}
+#app .abd-acc-shell .hero h1{font-size:clamp(32px,6vw,51px);line-height:1.01;letter-spacing:-.053em;margin:7px 0;color:#f4f6fc;overflow-wrap:anywhere}
+#app .abd-acc-shell .hero p{color:#c6d3e5;font-size:14px;max-width:440px;margin:0}
+.abd-acc-shell .orb{position:absolute;width:244px;right:0;top:0;z-index:-1;opacity:.33;color:#be9a5a;pointer-events:none}
+.abd-acc-shell .orb svg{stroke:currentColor}
+.abd-acc-shell .keyline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:16px}
+#app .abd-acc-shell .keyline :is(a,div){display:flex;align-items:center;gap:7px;line-height:1.13;font-size:12px;background:#102139b8;border:1px solid #516581;padding:7px 9px;border-radius:8px;color:#dfe7f2;text-decoration:none;min-width:0;overflow-wrap:anywhere}
+.abd-acc-shell .keyline b{font-size:20px;color:#f5d491;line-height:1}
+.abd-acc-shell .keyline div b{font-size:13px}
+.abd-acc-shell .between{display:flex;align-items:baseline;justify-content:space-between;margin:16px 0 8px;color:#dfbf84;font-size:10px;font-weight:750;letter-spacing:.155em}
+.abd-acc-shell .between h2{font-size:22px;color:#eef2f9;letter-spacing:-.025em;margin:0}
+#app .abd-acc-grid.grid2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;width:100%;padding:0;max-width:none}
+#app .abd-acc-grid .tile{display:flex;align-items:center;gap:8px;min-height:68px;padding:9px;background:linear-gradient(145deg,#1a2d4a,#14243e);border:1px solid #3d5476;border-radius:12px;box-shadow:none;color:#f4f6fc;text-align:left;text-decoration:none;min-width:0;overflow-wrap:anywhere;order:11}
+#app .abd-acc-grid .abd-acc-main{order:0}
+#app .abd-acc-grid .abd-acc-main:nth-child(n+6){order:2}
+#app .abd-acc-grid .abd-acc-main.abd-acc-billing,.abd-acc-grid .tile.abd-acc-bill-live{order:0}
+#app .abd-acc-grid :is(.abd-acc-billing,.abd-acc-bill-live){grid-row:2;grid-column:2}
+#app .abd-acc-grid:has(.abd-acc-bill-live) .abd-acc-billing{display:none}
+#app .abd-acc-grid .tile.abd-acc-bill-live{order:0}
+#app .abd-acc-grid :is(.tile .sq),#app .abd-acc-tail .next .sq{width:33px;height:33px;border-color:#536485;background:#202f47}
+.abd-acc-grid .tile .sq svg,.abd-acc-tail .next .sq svg{width:19px;height:19px}
+.abd-acc-grid .txt{min-width:0;flex:1}
+#app .abd-acc-grid .tile h3{font-size:14px;margin:0 0 3px;line-height:1.13;color:#f4f6fc}
+#app .abd-acc-grid .tile :is(p,.t2){color:#bbcbdf;font-size:11px;margin:0;line-height:1.25}
+#app .abd-acc-grid .tile .t1{font-weight:700;font-size:13px;color:#eef2f9}
+.abd-acc-grid .chev{color:#e6c47e;font-size:20px;flex:none}
+#app .abd-acc-grid .tile.client{background:linear-gradient(140deg,#2c3244,#182a43);border-color:#a38757}
+#app .abd-acc-grid .tile.client .sq{border-color:#a38757;color:#f9d99a}
+#app .abd-acc-grid .tile.abd-acc-off{cursor:default}
+#app .abd-acc-grid .tile :is(img){flex:none;width:30px;height:30px;margin:0}
+#app .abd-acc-grid .tile:not(.abd-acc-main,.abd-acc-bill-live){min-height:48px}
+#app .abd-acc-tail a.next{display:flex;align-items:center;gap:10px;margin-top:13px;padding:9px 12px;background:#111f35;border:1px solid #3b5071;border-radius:12px;color:#f4f6fc;text-decoration:none}
+.abd-acc-tail .next div span,.abd-acc-tail .next b{display:block;overflow-wrap:anywhere}
+.abd-acc-tail .next b{font-size:14px;margin-top:2px}
+.abd-acc-tail .next time{margin-left:auto;color:#f5d69a;font-weight:750;font-size:13px;text-align:right}
+.abd-acc-tail .abd-acc-alert,.abd-acc-tail .abd-acc-more{margin-top:9px;padding:9px 12px;border:1px solid #3b5071;background:#111f35;border-radius:10px;color:#e9cd97;text-align:left}
+.abd-acc-tail .abd-acc-more summary{cursor:pointer}
+.abd-acc-tail .abd-acc-alert a,.abd-acc-tail .abd-acc-secondary a{color:#f5d69a}
+.abd-acc-tail .abd-acc-secondary{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+.abd-acc-tail .abd-acc-logout{text-align:center;margin-top:9px}
+.abd-acc-tail .abd-acc-logout button{min-height:42px;padding:4px 12px;border:0;background:transparent;color:#b7c7dd;text-decoration:underline;cursor:pointer}
+#app.abd-acc-active :is(a,button,summary):focus-visible{outline:2px solid #ffe2a2;outline-offset:2px}
+#app .abd-acc-grid a.tile:hover,#app .abd-acc-tail a.next:hover{border-color:#d8b979;filter:brightness(1.13)}
+}
+@media screen and (max-width:510px){
+.abd-acc-shell .top{gap:7px;min-height:65px;padding:11px 0}.abd-acc-shell .brand b{font-size:16px}.abd-acc-shell .menu span{display:none}
+#app .abd-acc-shell .keyline :is(a,div){display:block;font-size:10px;padding:6px}.abd-acc-shell .keyline b{display:block;margin-bottom:3px}
+#app .abd-acc-grid.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}#app .abd-acc-grid .tile p{font-size:10px}
+#app .abd-acc-grid :is(.abd-acc-billing,.abd-acc-bill-live){grid-row:3;grid-column:1}#app .abd-acc-grid .tile.client{grid-column:1/-1}
+#app .abd-acc-shell .hero{padding-inline:12px}.abd-acc-shell .orb{right:-70px;opacity:.22}
+}
+
+@media screen{#app .abd-acc-company-logo:not([hidden]){display:block;width:38px;height:38px;object-fit:contain;border-radius:7px;background:#182942}#app .abd-acc-company-logo[hidden]{display:none}.abd-acc-tail [data-extra-links]{display:contents}}
