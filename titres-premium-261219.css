@@ -1,0 +1,19 @@
+@media screen {
+#app:not([data-abd-gate])>.hdr,#app:not([data-abd-gate]) main>.hdr{border:1px solid #947c53;border-radius:17px;background:linear-gradient(145deg,#22334e,#14243a);box-shadow:0 8px 28px #050b1766;margin-block:12px;padding:clamp(12px,2.6vw,25px);min-width:0}
+#app:not([data-abd-gate]) :is(.hdr h1,.abd-agent-hero h1,.abd-acc-hero h1){color:#f2f5fc;font-size:clamp(25px,5vw,41px);line-height:1.08;letter-spacing:-.038em;text-wrap:balance;overflow-wrap:anywhere}
+#app:not([data-abd-gate]) :is(.hdr p,.hdr .subtitle){color:#c7d5eb;font-size:clamp(12px,2.8vw,15px);line-height:1.4;overflow-wrap:anywhere}
+#app:not([data-abd-gate]) :is(.panel-title,.abdt-page-title){color:#efd094;font-size:clamp(20px,4vw,28px);line-height:1.12}
+html:has(.abd-first-activation),body:has(.abd-first-activation){color:#f2f5fc;background:radial-gradient(90% 60% at 90% 0,#1d324d,transparent 75%),#0c1729;min-height:100%}
+body:has(.abd-first-activation){margin:0}
+.abd-first-activation:has(form[hidden]) #activation-intro{display:none}
+.abd-activation-bar{text-transform:uppercase;text-align:center;background:#101e33;color:#efd094;font-size:11px;font-weight:800;letter-spacing:.19em;border-bottom:1px solid #a487526d;padding:12px 14px}
+body .abd-first-activation{box-sizing:border-box;width:min(calc(100% - 34px),475px);max-width:100%;margin:clamp(24px,6vh,72px) auto 24px;padding:clamp(16px,4vw,29px);min-width:0;background:linear-gradient(145deg,#1b2c48,#13223b);border:1px solid #927749;border-radius:19px;color:#f2f5fc;box-shadow:0 14px 29px #050d1d70}
+.abd-first-activation h1{font-size:clamp(26px,6vw,38px);letter-spacing:-.045em;line-height:1.08;text-align:center;margin:8px 0 13px;color:#f2f5fc;text-wrap:balance;overflow-wrap:anywhere}
+.abd-first-activation :is(p,small,label){color:#b9c9df;line-height:1.38}
+.abd-first-activation .abd-activation-mark{width:52px;height:52px;margin:0 auto 8px;display:grid;place-items:center;border:1px solid #b4945d;border-radius:13px;background:#28364c;color:#efd094}
+.abd-activation-mark svg{width:29px;height:29px}.abd-first-activation .brand{text-align:center;color:#efd094;font-size:10px;letter-spacing:.2em;font-weight:800}
+.abd-first-activation :is(button,input,.btn){box-sizing:border-box;width:100%;margin-inline:0;min-height:46px;font-size:16px}
+.abd-first-activation :is(button,.btn){border:1px solid #d2ad6d;border-radius:14px;background:linear-gradient(135deg,#f3d8a0,#d9b575);color:#142138;font-weight:800;margin-top:10px}
+.abd-first-activation input{background:#10203a;border:1px solid #526987;color:#f2f5fc;border-radius:12px}
+.abd-first-activation :is(input,button,a):focus-visible{outline:2px solid #ffe0a0;outline-offset:2px}
+}
